@@ -1,0 +1,88 @@
+#include "categories.h"
+
+#include <string.h>
+
+#include "../messages.h"
+
+const wchar_t* const GROUPS[GROUP_COUNT] = {
+    [GROUP_FUNCTION] = ED_GROUP_FUNCTION, [GROUP_HOMES] = ED_GROUP_HOMES,   [GROUP_PLANTS] = ED_GROUP_PLANTS,
+    [GROUP_LIGHTS] = ED_GROUP_LIGHTS,     [GROUP_SIGHTS] = ED_GROUP_SIGHTS, [GROUP_SIGNS] = ED_GROUP_SIGNS,
+    [GROUP_OTHER] = ED_GROUP_OTHER,       [GROUP_ALL] = ED_GROUP_ALL};
+
+static const struct {
+    const char* prefix;
+    Group group;
+} PREFIXES[] = {{"H_", GROUP_FUNCTION},    {"W_", GROUP_HOMES},     {"B_", GROUP_PLANTS},
+                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGNS}};
+
+/* BUER, BUERE and BUERF are the same house in a row, at a corner and at the end of a row. */
+const Subgroup SUBGROUPS[] = {
+    {GROUP_FUNCTION, ED_SUB_RESTAURANTS, "H_LEERPIZZ"},
+    {GROUP_FUNCTION, ED_SUB_STOREHOUSES, "H_LAGERLE"},
+    {GROUP_FUNCTION, ED_SUB_SUPPLIERS, "H_LIEFERANT"},
+    {GROUP_FUNCTION, ED_SUB_WORK, "H_BANK H_BUERO H_FABRIK"},
+    {GROUP_FUNCTION, ED_SUB_EDUCATION, "H_SCHULE H_UNI"},
+    {GROUP_FUNCTION, ED_SUB_SHOPS, "H_KAUFHAUS H_HOTEL"},
+    {GROUP_FUNCTION, ED_SUB_LEISURE, "H_KINO H_KNEIPE H_OPER H_STADION H_KIRCHE H_PAVILLON"},
+    {GROUP_FUNCTION, ED_SUB_AUTHORITIES, "H_STADTVER H_KNAST H_POLIZEI"},
+    {GROUP_FUNCTION, ED_SUB_TRANSPORT, "H_BAHNHOF H_UBAHN"},
+    {GROUP_FUNCTION, ED_SUB_HARBOUR, "H_DOCK H_KRAN"},
+    {GROUP_HOMES, ED_SUB_GERMANY, "W_BUER_GER W_BUERE_GER W_BUERF_GER"},
+    {GROUP_HOMES, ED_SUB_FRANCE, "W_BUER_FRA W_BUERE_FRA W_BUERF_FRA"},
+    {GROUP_HOMES, ED_SUB_ITALY, "W_BUER_ITA W_BUERE_ITA W_BUERF_ITA"},
+    {GROUP_HOMES, ED_SUB_NOBLE, "W_BUER_NOB W_BUERE_NOB W_BUERF_NOB"},
+    {GROUP_HOMES, ED_SUB_USA, "W_BUER_USA W_BUERE_USA W_BUERF_USA"},
+    {GROUP_HOMES, ED_SUB_FAR_EAST, "W_FERNOST"},
+    {GROUP_HOMES, ED_SUB_OLD, "W_ALT"},
+    {GROUP_HOMES, ED_SUB_BRICK, "W_KLASS"},
+    {GROUP_HOMES, ED_SUB_MODERN, "W_MODERN"},
+    {GROUP_HOMES, ED_SUB_TOWERS, "W_HOCH"},
+    {GROUP_PLANTS, ED_SUB_BROADLEAF, "B_LAUB"},
+    {GROUP_PLANTS, ED_SUB_AVENUE, "B_ALLEE"},
+    {GROUP_PLANTS, ED_SUB_BIRCHES, "B_BIRKE"},
+    {GROUP_PLANTS, ED_SUB_WILLOWS, "B_TRWEID"},
+    {GROUP_PLANTS, ED_SUB_FIRS, "B_TANNE"},
+    {GROUP_PLANTS, ED_SUB_PALMS, "B_PALME"},
+    {GROUP_PLANTS, ED_SUB_BUSHES, "B_BUSCH"},
+    {GROUP_LIGHTS, ED_SUB_TRAFFIC_LIGHTS, "AMPEL"},
+    {GROUP_LIGHTS, ED_SUB_TALL_LAMPS, "LATERNEGR"},
+    {GROUP_LIGHTS, ED_SUB_SMALL_LAMPS, "LATERNEKL"},
+    {GROUP_SIGNS, ED_SUB_RIGHT_OF_WAY, "S_VORFAHRT S_RECHTSAB S_EINBAHN S_ENDE30"},
+    {GROUP_SIGNS, ED_SUB_PARKING, "S_PARK"},
+    {GROUP_SIGNS, ED_SUB_PEDESTRIANS, "S_FUSSGANG S_ZEBRA S_BUSH"},
+    {GROUP_SIGNS, ED_SUB_DIRECTIONS, "S_WEGWEISER S_BAUSTELLE"},
+    {GROUP_OTHER, ED_SUB_PARK, "PARKBANK BAUMGITTER PAVILLION KLETTERHAUS RUTSCHE SCHAUKEL KARUSSEL SANDKASTEN"},
+    {GROUP_OTHER, ED_SUB_STATUES, "BRUNNEN STATUE MADONNA ZEUS SIEGESSAEULE"},
+    {GROUP_OTHER, ED_SUB_FENCES, "ZAUN POLLER"},
+    {GROUP_OTHER, ED_SUB_KREMLIN, "KMAUER"},
+    {GROUP_OTHER, ED_SUB_RUINS, "RUINE"},
+    {GROUP_OTHER, ED_SUB_ADVERTS, "LITFASS WERBETAFEL KIOSK"},
+    {GROUP_OTHER, ED_SUB_STREET, "TELE_ BRIEFKASTEN ZEITUNGSKASTEN STROMKASTEN HYDRANT PARKUHR"},
+    {GROUP_OTHER, ED_SUB_BUILDING_SITE, "BAU_ BAUZELT SCHUTTCONTAINER"},
+    {GROUP_OTHER, ED_SUB_RUBBISH, "MUELL CONTAINER FASS REIFENSTAPEL SCHROTTAUTO"},
+    {GROUP_OTHER, ED_SUB_WATER, "STEG PADDELBOOT BLINKI"},
+};
+const int SUBGROUP_COUNT = sizeof SUBGROUPS / sizeof *SUBGROUPS;
+
+Group group_of(const Assets* assets, int object) {
+    const char* name = assets->objects.names[object];
+    if (is_sight(object)) return GROUP_SIGHTS;
+    for (size_t i = 0; i < sizeof PREFIXES / sizeof *PREFIXES; i++)
+        if (_strnicmp(name, PREFIXES[i].prefix, strlen(PREFIXES[i].prefix)) == 0) return PREFIXES[i].group;
+    return GROUP_OTHER;
+}
+
+int subgroup_of(const Assets* assets, int object) {
+    const char* name = assets->objects.names[object];
+    const Group group = group_of(assets, object);
+    for (int i = 0; i < SUBGROUP_COUNT; i++) {
+        if (SUBGROUPS[i].group != group) continue;
+        for (const char* prefix = SUBGROUPS[i].prefixes; *prefix;) {
+            const size_t length = strcspn(prefix, " ");
+            if (_strnicmp(name, prefix, length) == 0) return i;
+            prefix += length;
+            prefix += strspn(prefix, " ");
+        }
+    }
+    return -1;
+}

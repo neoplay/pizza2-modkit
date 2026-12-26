@@ -28,7 +28,7 @@ make            # build/Pizza2-Modkit.exe and build/Pizza2-Mapeditor.exe
 make package    # build/Pizza2-Modkit.zip
 ```
 
-The tests need Wine with 32-bit support and an unmodified game folder. They only work on copies:
+The tests need Wine with 32-bit support, `xvfb-run` and an unmodified game folder. They only work on copies:
 
 ```sh
 make test GAME_DIR="/path/to/Pizza Connection 2"

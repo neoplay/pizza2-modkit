@@ -11,6 +11,7 @@
 #include "../level.h"
 #include "../messages.h"
 #include "canvas.h"
+#include "categories.h"
 #include "check.h"
 #include "composites.h"
 #include "document.h"
@@ -41,6 +42,7 @@ enum {
     ID_GROUP,
     ID_SEARCH,
     ID_LIST,
+    ID_SUBGROUP,
     ID_SEARCH_LABEL,
     ID_HELP,
     ID_PROBLEM_TITLE,
@@ -544,6 +546,8 @@ static void layout(void) {
     MoveWindow(report_button, x + width - report_width, problem_top - row, report_width, row - scaled(3), TRUE);
     MoveWindow(help, x, help_top, width, max(10, problem_top - row - help_top), TRUE);
     MoveWindow(palette.group, x, y, width, scaled(300), TRUE);
+    y += row + scaled(2);
+    MoveWindow(palette.subgroup, x, y, width, scaled(300), TRUE);
     y += row + gap;
     MoveWindow(search_label, x, y + scaled(3), scaled(56), row, TRUE);
     MoveWindow(palette.search, x + scaled(58), y, width - scaled(58), row - scaled(2), TRUE);
@@ -634,7 +638,10 @@ static void on_command(int id, int code) {
             on_canvas(code);
             break;
         case ID_GROUP:
-            if (code == CBN_SELCHANGE) palette_refill(&palette);
+            if (code == CBN_SELCHANGE) palette_group_chosen(&palette);
+            break;
+        case ID_SUBGROUP:
+            if (code == CBN_SELCHANGE) palette_subgroup_chosen(&palette);
             break;
         case ID_SEARCH:
             if (code == EN_CHANGE) palette_refill(&palette);
@@ -893,7 +900,7 @@ static int run_window(HINSTANCE instance, int show) {
     canvas.game_dir = game_dir;
     canvas.ground.surface = SURFACE_PAVEMENT;
     canvas.ground.start = canvas.ground.end = -1;
-    palette_refill(&palette);
+    palette_group_chosen(&palette);
     list_levels();
     update_checks();
     update_tool();
@@ -1125,6 +1132,38 @@ static bool check_composites(const Map* map) {
     return loose <= 1; /* the prison in Rio lacks a part */
 }
 
+/* Everything on offer belongs somewhere, and no part of a group is empty. */
+static bool check_categories(void) {
+    bool ok = true, *used = calloc((size_t)SUBGROUP_COUNT, sizeof *used);
+    for (int i = 0; i < assets.objects.count; i++) {
+        if (!assets_placeable(&assets, i)) continue;
+        const int subgroup = subgroup_of(&assets, i);
+        if (subgroup >= 0) used[subgroup] = true;
+        ok = ok && (subgroup >= 0 || group_of(&assets, i) == GROUP_SIGHTS);
+    }
+    for (int i = 0; i < SUBGROUP_COUNT; i++) ok = ok && used[i];
+    free(used);
+    return ok;
+}
+
+/* Chooses every category in the window: the parts have to add up to the whole group. */
+static bool check_palette(void) {
+    for (int group = 0; group < GROUP_COUNT; group++) {
+        SendMessageW(palette.group, CB_SETCURSEL, (WPARAM)group, 0);
+        palette_group_chosen(&palette);
+        const LRESULT all = SendMessageW(palette.list, LB_GETCOUNT, 0, 0);
+        const LRESULT parts = SendMessageW(palette.subgroup, CB_GETCOUNT, 0, 0);
+        LRESULT sum = 0;
+        for (LRESULT i = 1; i < parts; i++) {
+            SendMessageW(palette.subgroup, CB_SETCURSEL, (WPARAM)i, 0);
+            palette_subgroup_chosen(&palette);
+            sum += SendMessageW(palette.list, LB_GETCOUNT, 0, 0);
+        }
+        if (all < 1 || (parts > 1 && sum != all)) return false;
+    }
+    return true;
+}
+
 /* Writing other settings has to change these and nothing else. */
 static bool check_settings(void) {
     static Settings cities[CITY_COUNT];
@@ -1195,9 +1234,11 @@ static bool check_city(const char* city) {
 }
 
 static int check_all_cities(void) {
+    create_window(GetModuleHandleW(NULL)); /* stays hidden; made before the assets are there, as in run_window */
     if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
+    palette.assets = &assets;
     UsualRange usual;
-    int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings();
+    int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings() + !check_categories() + !check_palette();
     /* the cities themselves show that every required kind is usual, and that suppliers are five */
     for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
     if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;

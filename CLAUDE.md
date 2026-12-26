@@ -7,7 +7,7 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 ## Commands
 
 - `make`, `make package`: need `gcc-mingw-w64-i686`
-- `make test GAME_DIR=...`: needs Wine (`wine32:i386`) and an unmodified game folder; about 15 seconds
+- `make test GAME_DIR=...`: needs Wine (`wine32:i386`), `xvfb-run` and an unmodified game folder; about 15 seconds
 - `python3 tools/citymap.py verify GAME_DIR`: reads and writes all maps of the game, also has `info` and `draw`
 - `make format`: clang-format; run before committing
 
@@ -53,7 +53,7 @@ level with its undo history, `scene.c` the drawing, `canvas.c` the interaction,
 `surface.c`, `ground.c` and `ground_tool.c` the ground. `levels/<id>.sfc` lists the surfaces of an own ground picture.
 `preview.c` makes the small map, `levels/<id>.spr`. `composites.c` knows
 which objects form one building. `overlap.c` finds objects that stand in each other. `settings.c` reads and
-writes the values in `levels/<id>.txt`, `settings_dialog.c` is their window. `measures.c` finds out what is usual in the
+writes the values in `levels/<id>.txt`, `settings_dialog.c` is their window. `categories.c` sorts the objects for the list. `measures.c` finds out what is usual in the
 original cities, `report.c` shows it in the window of the extended check. A level's map and ground are
 `levels/<id>.iso` and `levels/<id>.tga` in the mod-kit folder. Maps are made from the user's game, so never commit them.
 A campaign of our own is not planned.

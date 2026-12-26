@@ -1,47 +1,58 @@
 #include "palette.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../messages.h"
 #include "canvas.h"
+#include "categories.h"
 #include "composites.h"
-
-enum {
-    GROUP_FUNCTION,
-    GROUP_HOMES,
-    GROUP_PLANTS,
-    GROUP_LIGHTS,
-    GROUP_SIGHTS,
-    GROUP_SIGNS,
-    GROUP_OTHER,
-    GROUP_ALL,
-    GROUP_COUNT
-};
-
-static const wchar_t* const GROUPS[GROUP_COUNT] = {
-    [GROUP_FUNCTION] = ED_GROUP_FUNCTION, [GROUP_HOMES] = ED_GROUP_HOMES,   [GROUP_PLANTS] = ED_GROUP_PLANTS,
-    [GROUP_LIGHTS] = ED_GROUP_LIGHTS,     [GROUP_SIGHTS] = ED_GROUP_SIGHTS, [GROUP_SIGNS] = ED_GROUP_SIGNS,
-    [GROUP_OTHER] = ED_GROUP_OTHER,       [GROUP_ALL] = ED_GROUP_ALL};
-
-static const struct {
-    const char* prefix;
-    int group;
-} PREFIXES[] = {{"H_", GROUP_FUNCTION},    {"W_", GROUP_HOMES},     {"B_", GROUP_PLANTS},
-                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGNS}};
-
-static int group_of(const Assets* assets, int object) {
-    const char* name = assets->objects.names[object];
-    if (is_sight(object)) return GROUP_SIGHTS;
-    for (size_t i = 0; i < sizeof PREFIXES / sizeof *PREFIXES; i++)
-        if (_strnicmp(name, PREFIXES[i].prefix, strlen(PREFIXES[i].prefix)) == 0) return PREFIXES[i].group;
-    return GROUP_OTHER;
-}
 
 void object_title(const Assets* assets, int object, wchar_t* out, size_t capacity) {
     format_path(out, capacity, L"%hs", object < 0 ? "" : assets->objects.names[object]);
     wchar_t* dot = wcsrchr(out, '.');
     if (dot) *dot = 0;
+}
+
+static bool offered(const Palette* palette, int object) {
+    return assets_placeable(palette->assets, object) && !composite_is_part(object);
+}
+
+static void add_subgroup(Palette* palette, const wchar_t* name, int count, int subgroup) {
+    wchar_t text[80];
+    format_path(text, 80, ED_SUB_COUNT, name, count);
+    const LRESULT item = SendMessageW(palette->subgroup, CB_ADDSTRING, 0, (LPARAM)text);
+    SendMessageW(palette->subgroup, CB_SETITEMDATA, (WPARAM)item, subgroup);
+}
+
+/* Offers the parts of the group, everything first. */
+static void choose_group(Palette* palette, Group group) {
+    int total = 0, *counts = calloc((size_t)SUBGROUP_COUNT, sizeof *counts);
+    for (int i = 0; i < palette->assets->objects.count; i++) {
+        if (!offered(palette, i) || (group != GROUP_ALL && group_of(palette->assets, i) != group)) continue;
+        const int subgroup = subgroup_of(palette->assets, i);
+        total++;
+        if (subgroup >= 0) counts[subgroup]++;
+    }
+    SendMessageW(palette->group, CB_SETCURSEL, group, 0);
+    SendMessageW(palette->subgroup, CB_RESETCONTENT, 0, 0);
+    add_subgroup(palette, ED_SUB_ALL, total, -1);
+    for (int i = 0; i < SUBGROUP_COUNT; i++)
+        if (SUBGROUPS[i].group == group && counts[i] > 0) add_subgroup(palette, SUBGROUPS[i].name, counts[i], i);
+    SendMessageW(palette->subgroup, CB_SETCURSEL, 0, 0);
+    EnableWindow(palette->subgroup, SendMessageW(palette->subgroup, CB_GETCOUNT, 0, 0) > 1);
+    free(counts);
+}
+
+void palette_group_chosen(Palette* palette) {
+    choose_group(palette, (Group)SendMessageW(palette->group, CB_GETCURSEL, 0, 0));
+    palette_subgroup_chosen(palette);
+}
+
+void palette_subgroup_chosen(Palette* palette) {
+    SetWindowTextW(palette->search, L""); /* searching looks at everything */
+    palette_refill(palette);
 }
 
 void palette_create(Palette* palette, HWND parent, HFONT font, int dpi, int first_id) {
@@ -58,20 +69,23 @@ void palette_create(Palette* palette, HWND parent, HFONT font, int dpi, int firs
     SendMessageW(palette->group, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(palette->search, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(palette->list, LB_SETITEMHEIGHT, 0, palette->item_height);
-    for (size_t i = 0; i < sizeof GROUPS / sizeof *GROUPS; i++)
-        SendMessageW(palette->group, CB_ADDSTRING, 0, (LPARAM)GROUPS[i]);
+    for (int i = 0; i < GROUP_COUNT; i++) SendMessageW(palette->group, CB_ADDSTRING, 0, (LPARAM)GROUPS[i]);
+    palette->subgroup = CreateWindowExW(0, L"COMBOBOX", L"", style | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 10, 300, parent,
+                                        (HMENU)(INT_PTR)(first_id + 3), NULL, NULL);
+    SendMessageW(palette->subgroup, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(palette->group, CB_SETCURSEL, 0, 0);
 }
 
 void palette_show(const Palette* palette, bool visible) {
     const int show = visible ? SW_SHOW : SW_HIDE;
     ShowWindow(palette->group, show);
+    ShowWindow(palette->subgroup, show);
     ShowWindow(palette->search, show);
     ShowWindow(palette->list, show);
 }
 
 void palette_find(Palette* palette, const wchar_t* search) {
-    if (!search) SendMessageW(palette->group, CB_SETCURSEL, GROUP_SIGHTS, 0);
+    if (!search) choose_group(palette, GROUP_SIGHTS);
     SetWindowTextW(palette->search, search ? search : L"");
     palette_refill(palette);
 }
@@ -88,16 +102,18 @@ void palette_refill(Palette* palette) {
     wchar_t text[NAME_SIZE];
     char search[NAME_SIZE * 3];
     int group = (int)SendMessageW(palette->group, CB_GETCURSEL, 0, 0);
+    const LRESULT item = SendMessageW(palette->subgroup, CB_GETCURSEL, 0, 0);
+    int subgroup = (int)SendMessageW(palette->subgroup, CB_GETITEMDATA, (WPARAM)item, 0);
     GetWindowTextW(palette->search, text, NAME_SIZE);
     snprintf(search, sizeof search, "%ls", text);
     _strupr(search);
-    if (*search) group = GROUP_ALL; /* nobody remembers which group something is in */
+    if (*search) group = GROUP_ALL, subgroup = -1; /* nobody remembers which group something is in */
     SendMessageW(palette->list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(palette->list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < palette->assets->objects.count; i++) {
         const char* name = palette->assets->objects.names[i];
-        const bool wanted = assets_placeable(palette->assets, i) && !composite_is_part(i) &&
-                            (group == GROUP_ALL || group_of(palette->assets, i) == group);
+        const bool wanted = offered(palette, i) && (group == GROUP_ALL || (int)group_of(palette->assets, i) == group) &&
+                            (subgroup < 0 || subgroup_of(palette->assets, i) == subgroup);
         if (wanted && matches(name, search)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
     }
     SendMessageW(palette->list, WM_SETREDRAW, TRUE, 0);

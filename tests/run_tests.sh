@@ -16,7 +16,7 @@ cleanup() { # Wine keeps writing to its prefixes until its servers have ended
 trap cleanup EXIT
 
 run_wine() { env -i HOME="$WORK/home" PATH="$PATH" LANG=C.UTF-8 WINEARCH=win32 WINEPREFIX="$PREFIX" \
-    WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 60 wine "$@"; }
+    WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 60 ${WITH_SCREEN:-} wine "$@"; }
 mkdir -p "$WORK/home"
 PREFIX=$WORK/prefix run_wine wineboot -i >/dev/null 2>&1
 
@@ -107,7 +107,7 @@ test_bad_input() {
 
 test_maps() {
     setup maps; new_game a
-    run_wine "$KIT/Pizza2-Mapeditor.exe" "--check=Z:${DIR//\//\\}"; report $? "map editor reads and writes all cities"
+    WITH_SCREEN="xvfb-run -a" run_wine "$KIT/Pizza2-Mapeditor.exe" "--check=Z:${DIR//\//\\}"; report $? "map editor reads and writes all cities"
     sed 's/"znb"/"z00"/' "$KIT/levels/znb.txt" >"$KIT/levels/z00.txt"
     cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"; echo preview >"$KIT/levels/z00.spr"
     modkit --resolution=1920x1080 --install
