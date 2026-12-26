@@ -45,7 +45,8 @@
 #define MSG_BACKED_UP L"Gesichert: %ls"
 #define MSG_WRITE_FAILED L"Kann nicht schreiben (läuft das Spiel, oder ist der Ordner geschützt?): %ls"
 #define MSG_UPGRADED L"Alte Version des Mod-Kits übernommen."
-#define MSG_MANIFEST_FAILED L"Installationsprotokoll nicht beschreibbar."
+#define MSG_MANIFEST_FAILED L"Installationsprotokoll nicht beschreibbar. Vermutlich fehlen die Schreibrechte im Spielordner."
+#define MSG_NO_RIGHTS L"Keine Schreibrechte im Spielordner. Es wurde nichts verändert."
 #define MSG_INSTALL_FAILED L"Nicht vollständig installiert."
 #define MSG_DONE L"Fertig."
 
@@ -69,7 +70,8 @@
 #define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
 #define UI_CRASH_LOG L"Absturzprotokoll"
 #define TIP_WIDESCREEN                                                                                                       \
-    L"Zeigt auf breiten Monitoren mehr von der Stadt und den Filialen, statt schwarzer Balken an den Seiten. "               \
+    L"Zeigt links und rechts mehr von der Stadt und den Filialen, passend zur Form deines Monitors. Das gilt auch im "       \
+    L"Fenster. "                                                                                                             \
     L"Rahmen, Hintergründe und Pausenbilder des Spiels wurden dafür verbreitert und ergänzt, sie entsprechen also nicht " \
     L"mehr "                                                                                                                 \
     L"ganz dem Original. Die Hauptmenüs bleiben unverändert."
@@ -89,13 +91,14 @@
     L"schneller. Jede Partie beginnt mit normalem Tempo."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
-#define TIP_INSTALL L"Bringt die gewählten Optionen und deine Levels ins Spiel. Nach jeder Änderung noch einmal nötig."
-#define TIP_REMOVE L"Entfernt alles, was das Mod-Kit angelegt hat. Spielstände und deine Levels bleiben erhalten."
+#define TIP_REMOVE                                                                                                     \
+    L"Entfernt alles, was das Mod-Kit angelegt hat, und stellt gesicherte Dateien wieder her. Spielstände und deine " \
+    L"Levels "                                                                                                         \
+    L"bleiben erhalten."
 #define UI_PLAY L"Spielen"
+#define TIP_PLAY L"Installiert den Mod oder übernimmt deine Änderungen, falls nötig, und startet das Spiel."
 #define UI_EDITOR L"Mapeditor"
 #define TIP_EDITOR L"Öffnet den Pizza2-Mapeditor. Damit baust du eigene Levels und bearbeitest ihre Karten."
-#define UI_INSTALL L"Installieren"
-#define UI_UPDATE L"Aktualisieren"
 #define UI_REMOVE L"Mod entfernen"
 #define UI_REMOVE_CONFIRM L"Alle vom Mod-Kit angelegten Dateien entfernen?\nSpielstände bleiben erhalten."
 #define UI_NOT_CHOSEN L"Bitte zuerst den Ordner auswählen, in dem die pizza2.exe liegt."
@@ -104,10 +107,17 @@
 #define UI_OTHER_VERSION L"Diese pizza2.exe passt nicht. Das Mod-Kit braucht die deutsche Version 1.004 (GOG)."
 #define UI_NOT_INSTALLED L"Spiel gefunden (Version 1.004). Der Mod ist noch nicht installiert."
 #define UI_CURRENT L"Der Mod ist installiert und auf dem neuesten Stand."
-#define UI_OUTDATED L"Der Mod ist installiert. Es gibt Änderungen, bitte aktualisieren."
-#define UI_PLAY_OUTDATED \
-    L"Einstellungen, Levels oder das Mod-Kit haben sich seit der Installation geändert.\n\nVor dem Spielen aktualisieren?"
-#define UI_WELCOME L"Die originale pizza2.exe wird nie verändert."
+#define UI_OUTDATED L"Der Mod ist installiert. Änderungen werden beim nächsten Spielen übernommen."
+#define UI_NO_RIGHTS L"Keine Schreibrechte im Spielordner. Bitte als Administrator starten."
+#define UI_ASK_ELEVATE                                                                                                       \
+    L"Windows erlaubt dem Mod-Kit nicht, in den Spielordner zu schreiben. Das ist unter \"Program Files\" üblich.\n\nSoll " \
+    L"das "                                                                                                                  \
+    L"Mod-Kit als Administrator neu starten?"
+#define UI_INSTALLING L"Der Mod wird installiert …"
+#define UI_WELCOME                                                                                                        \
+    L"Die Originaldateien des Spiels gehen nicht verloren: Das Mod-Kit legt nur eigene Dateien dazu. Gibt es schon eine " \
+    L"mit "                                                                                                               \
+    L"demselben Namen, wird sie vorher gesichert und mit \"Mod entfernen\" wiederhergestellt."
 
 /* ---- map editor ---- */
 

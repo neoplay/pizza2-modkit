@@ -142,6 +142,20 @@ static bool manifest_save(const Manifest* manifest, const wchar_t* game_dir) {
 
 static bool is_display_config(const wchar_t* path) { return _wcsicmp(path, DISPLAY_CONFIG_PATH) == 0; }
 
+/* ---- rights ---- */
+
+bool may_write(const wchar_t* game_dir) {
+    wchar_t path[PATH_CAP];
+    join(path, game_dir, MANIFEST);
+    const DWORD attributes = GetFileAttributesW(path);
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY)) return false;
+    join(path, game_dir, L"modkit-probe.tmp"); /* trying is the only reliable check */
+    HANDLE probe = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    if (probe == INVALID_HANDLE_VALUE) return GetLastError() != ERROR_ACCESS_DENIED;
+    CloseHandle(probe);
+    return true;
+}
+
 /* ---- removing ---- */
 
 /* Returns true once the entry needs no more attention, false if a file is locked. */
@@ -204,6 +218,11 @@ bool remove_mod(const wchar_t* game_dir) {
     if (!manifest_load(&manifest, game_dir)) {
         log_line(MSG_NOT_INSTALLED);
         return true;
+    }
+    if (!may_write(game_dir)) {
+        log_line(MSG_NO_RIGHTS);
+        manifest_free(&manifest);
+        return false;
     }
     int failures = remove_files(&manifest, game_dir, NULL);
     remove_empty_directories(&manifest, game_dir);
@@ -321,6 +340,10 @@ static bool install_file(Manifest* manifest, const wchar_t* game_dir, const Payl
 bool install_mod(const wchar_t* game_dir, const wchar_t* kit_dir, const Options* options) {
     Payload payload;
     Manifest manifest;
+    if (!may_write(game_dir)) {
+        log_line(MSG_NO_RIGHTS);
+        return false;
+    }
     if (!payload_build(&payload, game_dir, kit_dir, options)) {
         payload_free(&payload);
         return false;

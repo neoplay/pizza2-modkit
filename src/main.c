@@ -22,8 +22,8 @@ enum { /* in the order of the Tab key */
        FEATURE_CRASH_LOG,
        FEATURE_COUNT
 };
-enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_EDITOR, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 474 }; /* without and with a usable game */
+enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_REMOVE, ID_EDITOR, ID_FEATURE = 20 };
+enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 452 }; /* without and with a usable game */
 
 /* Where an option stands: in one of two groups, from top to bottom. */
 enum { GROUP_PICTURE, GROUP_GAME };
@@ -42,7 +42,7 @@ static const struct {
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
 static HWND window, game_dir_edit, log_edit, status_text, feature_box[FEATURE_COUNT];
-static HWND play_button, editor_button, install_button, remove_button;
+static HWND play_button, editor_button, remove_button;
 static HWND game_controls[24]; /* only shown with a usable game */
 static int game_control_count;
 static GameStatus status;
@@ -141,18 +141,18 @@ static const wchar_t* status_message(GameStatus current) {
     return texts[current];
 }
 
-/* Offers only what is possible: nothing without a usable game, removing and playing only with the mod. */
+/* Offers only what is possible: nothing without a usable game, removing only with the mod. */
 static void update_state(void) {
     GetWindowTextW(game_dir_edit, game_dir, PATH_CAP);
     trim_path(game_dir);
     status = game_status(game_dir);
     const bool usable = status >= GAME_ORIGINAL, modded = status == GAME_MODDED;
-    SetWindowTextW(status_text, modded && is_outdated() ? UI_OUTDATED : status_message(status));
-    SetWindowTextW(install_button, modded ? UI_UPDATE : UI_INSTALL);
-    const HWND focus = GetFocus();
-    if ((focus == remove_button || focus == play_button) && !modded) SetFocus(install_button);
+    const bool complete = modded && !is_outdated();
+    SetWindowTextW(status_text, usable && !complete && !may_write(game_dir) ? UI_NO_RIGHTS
+                                : modded && !complete                       ? UI_OUTDATED
+                                                                            : status_message(status));
+    if (GetFocus() == remove_button && !modded) SetFocus(play_button);
     EnableWindow(remove_button, modded);
-    EnableWindow(play_button, modded);
     for (int i = 0; i < game_control_count; i++) ShowWindow(game_controls[i], usable ? SW_SHOW : SW_HIDE);
 
     RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(usable ? FULL_HEIGHT : SMALL_HEIGHT)}, now;
@@ -169,7 +169,9 @@ static bool install_from_window(void) {
     save_settings();
     log_clear();
     read_options(&options);
+    SetWindowTextW(status_text, UI_INSTALLING);
     SetCursor(LoadCursor(NULL, IDC_WAIT));
+    UpdateWindow(window);
     const bool ok = install_mod(game_dir, kit_dir, &options);
     SetCursor(LoadCursor(NULL, IDC_ARROW));
     describe_setup(setup, PATH_CAP + 20);
@@ -177,14 +179,22 @@ static bool install_from_window(void) {
     return ok;
 }
 
+/* True if the mod-kit may change the game. Otherwise offers to start again as administrator. */
+static bool ensure_rights(void) {
+    wchar_t path[PATH_CAP];
+    if (may_write(game_dir)) return true;
+    log_line(MSG_NO_RIGHTS);
+    if (MessageBoxW(window, UI_ASK_ELEVATE, UI_TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES) return false;
+    save_settings();
+    GetModuleFileNameW(NULL, path, PATH_CAP);
+    if ((INT_PTR)ShellExecuteW(window, L"runas", path, NULL, kit_dir, SW_SHOWNORMAL) > 32) DestroyWindow(window);
+    return false;
+}
+
+/* Installs first if anything is missing or has changed. */
 static void play(void) {
-    if (is_outdated()) {
-        const int answer = MessageBoxW(window, UI_PLAY_OUTDATED, UI_TITLE, MB_YESNOCANCEL | MB_ICONQUESTION);
-        if (answer == IDCANCEL || (answer == IDYES && !install_from_window())) return;
-        if (answer == IDNO) log_clear();
-    } else {
-        log_clear();
-    }
+    log_clear();
+    if ((status != GAME_MODDED || is_outdated()) && !(ensure_rights() && install_from_window())) return;
     if (launch_game()) log_line(MSG_LAUNCHED);
 }
 
@@ -227,15 +237,11 @@ static void on_command(int id, int code) {
             open_editor();
             show_log();
             break;
-        case ID_INSTALL:
-            install_from_window();
-            show_log();
-            break;
         case ID_REMOVE:
             save_settings();
             if (MessageBoxW(window, UI_REMOVE_CONFIRM, UI_REMOVE, MB_YESNO | MB_ICONQUESTION) != IDYES) break;
             log_clear();
-            remove_mod(game_dir);
+            if (ensure_rights()) remove_mod(game_dir);
             show_log();
             break;
         default:
@@ -325,16 +331,14 @@ static void create_controls(void) {
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
     }
 
-    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 254, 170, 34, ID_INSTALL);
-    add_tip(install_button, TIP_INSTALL);
-    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 254, 170, 34, ID_REMOVE);
-    add_tip(remove_button, TIP_REMOVE);
-    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 302, 528, 2, 0);
-    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 316, 350, 40, ID_PLAY);
-    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 316, 168, 40, ID_EDITOR);
+    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 254, 350, 40, ID_PLAY);
+    add_tip(play_button, TIP_PLAY);
+    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 254, 168, 40, ID_EDITOR);
     add_tip(editor_button, TIP_EDITOR);
     log_edit =
-        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 370, 528, 90, 0);
+        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 308, 528, 90, 0);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 424, 410, 120, 26, ID_REMOVE);
+    add_tip(remove_button, TIP_REMOVE);
     update_state();
 }
 

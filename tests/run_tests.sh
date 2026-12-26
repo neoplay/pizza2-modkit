@@ -114,6 +114,10 @@ test_bad_input() {
     status() { modkit --status; [ $? = "$1" ] && grep -q "$2" "$KIT/modkit-log.txt"; }
     status 0 "noch nicht installiert" && modkit --resolution=1920x1080 --install && status 0 "ist installiert" &&
         modkit --remove && status 0 "noch nicht installiert"; report $? "installed mod is recognised"
+    modkit --resolution=1920x1080 --install; chmod a-w "$DIR/modkit-installed.txt"; before=$(fingerprint)
+    ! modkit --resolution=1280x1024 --install && ! modkit --remove && [ "$(fingerprint)" = "$before" ]
+    report $? "nothing changes without the right to write"
+    chmod u+w "$DIR/modkit-installed.txt"; modkit --remove
     printf XX | dd of="$DIR/pizza2.exe" bs=1 seek=$((0x3cdd3)) conv=notrunc 2>/dev/null; before=$(fingerprint)
     ! modkit --resolution=1920x1080 --install; report $? "unknown executable is rejected"
     [ "$(fingerprint)" = "$before" ]; report $? "rejecting changes nothing"
@@ -146,4 +150,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 49 ]
+[ "$failed" = 0 ] && [ "$passed" = 50 ]

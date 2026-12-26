@@ -19,11 +19,12 @@ The mod-kit checks the program before it changes anything and tells you if anoth
 
 1. Unpack the release into its own folder.
 2. Start `Pizza2-Modkit.exe` and select your game folder. Everything else appears once the right game was found.
-3. Click **Installieren** ("Install"), then **Spielen** ("Play").
+3. Click **Spielen** ("Play"). This installs the mod if necessary, or brings changed options and levels into the game.
 
-After changing options or levels, **Aktualisieren** ("Update") brings them into the game.
+No original file gets lost: the mod-kit only adds files. If one of the same name exists, it is backed up first, and
+**Mod entfernen** ("Remove mod") restores it.
 
-**Mapeditor** opens `Pizza2-Mapeditor.exe` from the same folder, which edits the maps of your own levels. Install them with the mod-kit afterwards.
+**Mapeditor** opens `Pizza2-Mapeditor.exe` from the same folder, which edits the maps of your own levels.
 
 The user interface is in German, like the game.
 
