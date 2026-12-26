@@ -1,5 +1,6 @@
 #include "level.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,6 +43,17 @@ bool level_read_base(const char* text, char base[4]) {
     strncpy(base, line + skip, 3);
     base[3] = 0;
     return is_original_city(base);
+}
+
+void level_mark_base(Buffer* description, const char* base) {
+    char line[40];
+    int city = 0;
+    while (city < CITY_COUNT - 1 && strcmp(CITIES[city], base) != 0) city++;
+    /* the last line with a key counts */
+    const int length = snprintf(line, sizeof line, "\r\nBESONDERHEIT\t%d\r\n", LEVEL_BASE_MARK + city);
+    description->data = realloc(description->data, description->size + (uint32_t)length);
+    memcpy(description->data + description->size, line, (size_t)length);
+    description->size += (uint32_t)length;
 }
 
 /* Converts UTF-8 to the game's code page with CRLF line ends. */

@@ -209,6 +209,7 @@ static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, 
         return false;
     }
     wchar_t target[REL_CAP];
+    level_mark_base(&encoded, base);
     format_path(target, REL_CAP, L"daten\\%ls.ini", id);
     add_file(payload, target, encoded);
     if (strlen(title) > MAX_TITLE) log_line(MSG_LEVEL_LONG_TITLE, id);
@@ -389,7 +390,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    if (!patch_executable(&exe, width, options->reverse_drag, options->crash_log)) {
+    if (!patch_executable(&exe, width, options->reverse_drag, options->crash_log, options->levels)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);
         return false;

@@ -40,9 +40,14 @@ The city is loaded by its `SHORT` value, not by file name, and needs these files
 `pictures\pe_missionsbriefing_<id>.tga`. Most missing files crash the game. The map format is described under
 "Map files".
 
-City music (`Mus_City_<id>_<n>.wav`) and passers-by speech (`speech\<id>\`) are looked up by id as well. The sound
-engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
-switch at `0x48b62c` cleared. Custom levels therefore have no city music; recordings confirm this.
+City music (`Mus_City_<id>_<n>.wav`), speech (`speech\<id>\`) and the sound of the landmark are looked up by id as well. The
+sound engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
+switch at `0x48b62c` cleared, so levels cannot have sounds of their own. `sub_48b6a0` copies the id of the city to offset
+0x174 of the sound engine when a game starts or is loaded, and everything else reads it there. For levels the mod-kit puts
+the id of the base city there (`use_sounds_of_base_city` in `src/patch.c`). It writes the number of that city plus 100 into
+`BESONDERHEIT`, which only matters in the campaign (value 7, `0x411a1e`); saved games contain it. The menu plays the sound of
+the landmark by the position in the list (`sub_48de30`), which is patched too. Confirmed with recordings: music, both
+landmark sounds, also after loading, and that speech of the base city can be played.
 
 `names_<id>.txt` has the sections `[SURNAME-FEMALE]` and `[SURNAME-MALE]` (first names) and `[NAME]` (family names), read by
 `sub_4471d0`. Lines beginning with `/` or `\\` are skipped. Names are cut off after 15 letters; none in the ten cities has more

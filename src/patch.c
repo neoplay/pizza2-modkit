@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "hud_table.h"
+#include "level.h"
 #include "sprite.h"
 
 /* Wider views reach past the city map when zoomed out completely, which crashes the game. */
@@ -36,7 +37,7 @@ static const struct {
 };
 
 /* Opcodes of the short jumps used below. */
-enum { JB = 0x72, JL = 0x7c, JE = 0x74, JNE = 0x75, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
+enum { JB = 0x72, JL = 0x7c, JE = 0x74, JNE = 0x75, JAE = 0x73, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
 
 typedef struct {
     Buffer* exe;
@@ -413,12 +414,52 @@ static bool load_crash_logger(Patcher* p) {
     return !p->failed;
 }
 
-bool patch_executable(Buffer* exe, int width, bool reverse_drag, bool crash_log) {
+/* Levels have no sounds of their own, and the game only looks for them in sound.pak. The mod-kit writes the number of the
+   base city, plus LEVEL_BASE_MARK, into a setting that only counts in the campaign (BESONDERHEIT, offset 33ch). */
+static void use_sounds_of_base_city(Patcher* p) {
+    enum { SHORT_NAMES = 0x56fb60 /* "Ber", the others follow downwards, 4 bytes each */ };
+
+    /* sub_48b6a0 stores the id for music, speech and the landmark when a game starts. eax = city, its settings at +4 */
+    static const char copy_id[] = "\x8d\x78\x44\x83\xc9\xff"; /* lea edi, [eax+44h]; or ecx, -1 */
+    Code c = {{0}, 0};
+    emit(&c, copy_id, 3);
+    emit(&c, "\x8b\x88\x40\x03\x00\x00", 6);                 /* mov ecx, [eax+340h] */
+    emit(&c, "\x83\xe9", 2), emit_byte(&c, LEVEL_BASE_MARK); /* sub ecx, mark */
+    emit(&c, "\x83\xf9", 2), emit_byte(&c, CITY_COUNT);      /* cmp ecx, cities */
+    int own_id = emit_short_jump(&c, JAE);
+    emit(&c, "\xf7\xd9\x8d\x3c\x8d", 5), emit_u32(&c, SHORT_NAMES); /* neg ecx; lea edi, [ecx*4+names] */
+    land(&c, own_id);
+    emit(&c, copy_id + 3, 3);
+    emit_branch(&c, p->cave, 0xe9, 0x48b6c1);
+    replace_code(p, 0x48b6bb, copy_id, 6, &c);
+
+    /* The menu plays the sound of the landmark by the position in the list of cities (587638h). */
+    static const char get_position[] = "\xa1\x68\x13\x58\x00"; /* mov eax, [581368h] */
+    c = (Code){{0}, 0};
+    emit(&c, get_position, 5);
+    emit(&c, "\x6a\x00\x50\xb9\x38\x76\x58\x00", 8); /* push 0; push eax; mov ecx, 587638h */
+    emit_branch(&c, p->cave, 0xe8, 0x401570);        /* returns the settings of the city or null */
+    emit(&c, "\x85\xc0", 2);                         /* test eax, eax */
+    int no_city = emit_short_jump(&c, JE);
+    emit(&c, "\x8b\x80\x3c\x03\x00\x00", 6);                 /* mov eax, [eax+33ch] */
+    emit(&c, "\x83\xe8", 2), emit_byte(&c, LEVEL_BASE_MARK); /* sub eax, mark */
+    emit(&c, "\x83\xf8", 2), emit_byte(&c, CITY_COUNT);      /* cmp eax, cities */
+    int level = emit_short_jump(&c, JB);
+    land(&c, no_city);
+    emit(&c, get_position, 5);
+    land(&c, level);
+    emit_branch(&c, p->cave, 0xe9, 0x4b1fb1);
+    replace_code(p, 0x4b1fac, get_position, 5, &c);
+}
+
+bool patch_executable(Buffer* exe, int width, bool reverse_drag, bool crash_log, bool level_sounds) {
     Patcher p = {exe, CODE_CAVE, false};
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
     if (reverse_drag && !reverse_drag_direction(&p)) return false;
     if (crash_log && !load_crash_logger(&p)) return false;
-    return width <= ORIGINAL_WIDTH || widen_executable(&p, (uint32_t)(width - ORIGINAL_WIDTH));
+    if (width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(width - ORIGINAL_WIDTH))) return false;
+    if (level_sounds) use_sounds_of_base_city(&p);
+    return !p.failed;
 }
 
 /* ---- frame sprite ---- */
