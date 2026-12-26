@@ -44,7 +44,8 @@ typedef enum {
     KIND_COUNT
 } BuildingKind;
 
-int building_wanted(BuildingKind kind); /* how many a city should have */
+int building_wanted(BuildingKind kind); /* how many a city should have at least */
+int building_count(const Map* map, BuildingKind kind);
 
 typedef struct {
     ProblemKind kind;

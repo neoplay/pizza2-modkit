@@ -127,7 +127,7 @@ static const struct {
 
 int building_wanted(BuildingKind kind) { return KINDS[kind].wanted; }
 
-static int count_buildings(const Map* map, BuildingKind kind) {
+int building_count(const Map* map, BuildingKind kind) {
     int count = 0;
     for (int cell = 0; cell < map->columns * map->rows; cell++) {
         const int object = map->tiles[cell].object;
@@ -142,7 +142,7 @@ static int count_buildings(const Map* map, BuildingKind kind) {
    checks whether there is one. */
 static void check_kinds(const Map* map, List* list) {
     for (int kind = 0; kind < KIND_COUNT; kind++) {
-        const int count = count_buildings(map, kind);
+        const int count = building_count(map, kind);
         if (kind < REQUIRED_KINDS && count == 0)
             report(list, PROBLEM_MISSING, NETWORK_COUNT, -1, kind);
         else if (count < KINDS[kind].wanted && (kind == KIND_HOME || kind >= REQUIRED_KINDS)) {

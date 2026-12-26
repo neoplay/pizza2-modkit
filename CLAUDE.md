@@ -51,6 +51,7 @@ crossings and the ground picture. `map.c` is the model and file format, `documen
 level with its undo history, `scene.c` the drawing, `canvas.c` the interaction,
 `network.c` and `path_tool.c` the path networks, `check.c` what the game cannot cope with,
 `surface.c`, `ground.c` and `ground_tool.c` the ground. `levels/<id>.sfc` lists the surfaces of an own ground picture.
-`preview.c` makes the small map, `levels/<id>.spr`. A level's map and ground are
+`preview.c` makes the small map, `levels/<id>.spr`. `measures.c` finds out what is usual in the
+original cities, `report.c` shows it in the window of the extended check. A level's map and ground are
 `levels/<id>.iso` and `levels/<id>.tga` in the mod-kit folder. Maps are made from the user's game, so never commit them.
 A campaign of our own is not planned.

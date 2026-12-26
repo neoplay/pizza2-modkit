@@ -17,6 +17,7 @@
 #include "new_level.h"
 #include "palette.h"
 #include "preview.h"
+#include "report.h"
 #include "scene.h"
 
 /* What the ground tool can do. The last one copies. */
@@ -41,7 +42,8 @@ enum {
     ID_HELP,
     ID_PROBLEM_TITLE,
     ID_PROBLEMS,
-    ID_CITY
+    ID_CITY,
+    ID_REPORT
 };
 enum { TIMER_CHECK = 1, CHECK_DELAY = 300 /* ms after the last change */ };
 enum {
@@ -62,6 +64,7 @@ enum {
     CMD_SURFACE = CMD_TOOL + TOOL_COUNT, /* one per kind of ground */
     CMD_PAINT_LANES = CMD_SURFACE + SURFACE_BUTTONS,
     CMD_FILL,
+    CMD_REPORT,
     CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
     CMD_LEVEL = 1000 /* one per level */
@@ -78,7 +81,7 @@ static Palette palette;
 static char levels[MAX_LEVELS][4];
 static int level_count, dpi = 96;
 static HWND window, overview, status, search_label, tool_buttons[TOOL_COUNT], help, problem_title, problem_list,
-    surface_buttons[SURFACE_BUTTONS], city_box;
+    surface_buttons[SURFACE_BUTTONS], city_box, report_button;
 static Problem problems[MAX_PROBLEMS];
 static int problem_count;
 static HMENU menu, open_menu;
@@ -268,6 +271,7 @@ static void find_problems(void) {
     InvalidateRect(problem_list, NULL, TRUE);
     format_path(text, 120, problem_count ? ED_PROBLEMS : ED_PROBLEMS_NONE, severe, problem_count - severe);
     SetWindowTextW(problem_title, text);
+    report_update(canvas.document ? &document.map : NULL, problems, problem_count);
 }
 
 /* Lists everything that makes the game crash or hang. Returns false if there is nothing. */
@@ -287,12 +291,29 @@ static bool describe_severe_problems(wchar_t* text, size_t capacity) {
     return length > 0;
 }
 
+/* Shows buildings of this kind in the list of objects. */
+static void offer_kind(int kind) {
+    canvas_set_tool(&canvas, TOOL_OBJECTS);
+    update_tool();
+    palette_find(&palette, KIND_TEXTS[kind].search);
+}
+
+static void open_report(void) {
+    static UsualRange usual;
+    static bool known;
+    if (!known) known = measure_cities(&assets, game_dir, &usual);
+    if (!known) {
+        MessageBoxW(window, ED_NO_ASSETS, ED_TITLE, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    report_open(window, font, dpi, &usual);
+    report_update(canvas.document ? &document.map : NULL, problems, problem_count);
+}
+
 static void show_problem(int index) {
     if (index < 0 || index >= problem_count) return;
     if (problems[index].kind == PROBLEM_MISSING || problems[index].kind == PROBLEM_TOO_FEW) { /* offers what is missing */
-        canvas_set_tool(&canvas, TOOL_OBJECTS);
-        update_tool();
-        palette_find(&palette, KIND_TEXTS[problems[index].value].search);
+        offer_kind(problems[index].value);
         return;
     }
     if (problems[index].cell < 0) return;
@@ -498,7 +519,9 @@ static void layout(void) {
     }
     const int problem_height = max(scaled(110), height / 4), problem_top = height - problem_height - gap;
     MoveWindow(problem_list, x, problem_top, width, problem_height, TRUE);
-    MoveWindow(problem_title, x, problem_top - row + scaled(4), width, row - scaled(4), TRUE);
+    const int report_width = scaled(76);
+    MoveWindow(problem_title, x, problem_top - row + scaled(3), width - report_width - gap, row - scaled(4), TRUE);
+    MoveWindow(report_button, x + width - report_width, problem_top - row, report_width, row - scaled(3), TRUE);
     MoveWindow(help, x, help_top, width, max(10, problem_top - row - help_top), TRUE);
     MoveWindow(palette.group, x, y, width, scaled(300), TRUE);
     y += row + gap;
@@ -577,6 +600,10 @@ static void on_command(int id, int code) {
         return;
     }
     switch (id) {
+        case ID_REPORT:
+        case CMD_REPORT:
+            open_report();
+            break;
         case ID_PROBLEMS:
             if (code == LBN_SELCHANGE) {
                 const LRESULT row = SendMessageW(problem_list, LB_GETCURSEL, 0, 0);
@@ -661,6 +688,13 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
         case WM_SIZE:
             if (status) layout();
             return 0;
+        case WM_REPORT_SHOW:
+            if (!canvas.document) return 0;
+            if (wparam == REPORT_KIND)
+                offer_kind((int)lparam);
+            else
+                show_problem((int)lparam);
+            return 0;
         case WM_TIMER:
             if (wparam == TIMER_CHECK) find_problems();
             return 0;
@@ -692,7 +726,9 @@ static void create_menu(void) {
                 {0, NULL},
                 {CMD_PAINT_LANES, ED_MENU_PAINT_LANES},
                 {CMD_FILL, ED_MENU_FILL}},
-      view[] = {{CMD_GROUND, ED_MENU_GROUND},
+      view[] = {{CMD_REPORT, ED_MENU_REPORT},
+                {0, NULL},
+                {CMD_GROUND, ED_MENU_GROUND},
                 {CMD_OBJECTS, ED_MENU_OBJECTS},
                 {CMD_FLAT, ED_MENU_FLAT},
                 {CMD_LAYER + LAYER_FOOTPATHS, ED_MENU_FOOTPATHS},
@@ -780,6 +816,9 @@ static void create_window(HINSTANCE instance) {
                                    WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 0, 0, 10, 10,
                                    window, (HMENU)(INT_PTR)ID_PROBLEMS, instance, NULL);
     SendMessageW(help, WM_SETFONT, (WPARAM)font, TRUE);
+    report_button = CreateWindowExW(0, L"BUTTON", ED_REPORT_BUTTON, WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, window,
+                                    (HMENU)(INT_PTR)ID_REPORT, instance, NULL);
+    SendMessageW(report_button, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(problem_title, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(problem_list, WM_SETFONT, (WPARAM)font, TRUE);
     status = CreateWindowExW(0, STATUSCLASSNAMEW, L"", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,
@@ -797,6 +836,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_F3, CMD_TOOL + TOOL_LANES},
                            {FVIRTKEY, VK_F4, CMD_TOOL + TOOL_CROSSINGS},
                            {FVIRTKEY, VK_F5, CMD_TOOL + TOOL_GROUND},
+                           {FVIRTKEY, VK_F8, CMD_REPORT},
                            {FCONTROL | FVIRTKEY, 'Z', CMD_UNDO},
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
@@ -812,7 +852,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_OEM_PLUS, CMD_ZOOM_IN},
                            {FVIRTKEY, VK_SUBTRACT, CMD_ZOOM_OUT},
                            {FVIRTKEY, VK_OEM_MINUS, CMD_ZOOM_OUT}};
-    return CreateAcceleratorTableW(keys, typing ? 8 : (int)(sizeof keys / sizeof *keys));
+    return CreateAcceleratorTableW(keys, typing ? 9 : (int)(sizeof keys / sizeof *keys));
 }
 
 static int run_window(HINSTANCE instance, int show) {
@@ -848,7 +888,9 @@ static int run_window(HINSTANCE instance, int show) {
     HACCEL all_keys = create_accelerators(false), typing_keys = create_accelerators(true);
     MSG message;
     while (GetMessageW(&message, NULL, 0, 0) > 0) {
-        if (TranslateAcceleratorW(window, GetFocus() == palette.search ? typing_keys : all_keys, &message)) continue;
+        if (!report_is_active() &&
+            TranslateAcceleratorW(window, GetFocus() == palette.search ? typing_keys : all_keys, &message))
+            continue;
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
@@ -1069,7 +1111,11 @@ static bool check_city(const char* city) {
 
 static int check_all_cities(void) {
     if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
-    int failures = 0;
+    UsualRange usual;
+    int failures = !measure_cities(&assets, game_dir, &usual);
+    /* the cities themselves show that every required kind is usual, and that suppliers are five */
+    for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
+    if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;
     for (int i = 0; i < CITY_COUNT; i++)
         failures += !check_city(CITIES[i]) || !check_ground(CITIES[i]) || !check_preview(CITIES[i]);
     assets_close(&assets);
