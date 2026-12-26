@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "messages.h"
+#include "pages.h"
 #include "pak.h"
 #include "patch.h"
 
@@ -292,6 +293,20 @@ static bool add_wide_frame(Payload* payload, Pak* main_pak, int width) {
     return ok;
 }
 
+static bool add_wide_pages(Payload* payload, Pak* main_pak, int width) {
+    Buffer original, wide;
+    bool ok = pak_read_named(main_pak, RECIPE_PAGE, &original);
+    if (ok) {
+        ok = widen_recipe_page(&original, width, &wide);
+        buffer_free(&original);
+    }
+    if (ok)
+        add_file(payload, WIDE_RECIPE_PAGE_PATH, wide);
+    else
+        log_line(MSG_PAGE_FAILED);
+    return ok;
+}
+
 static bool add_scaler(Payload* payload, const wchar_t* kit_dir) {
     wchar_t path[PATH_CAP];
     Buffer library, config;
@@ -328,7 +343,8 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     add_file(payload, MOD_EXE, exe);
 
     if (!pak_open(&main_pak, game_dir, L"main.pak")) return false;
-    bool ok = width == ORIGINAL_WIDTH || add_wide_frame(payload, &main_pak, width);
+    bool ok =
+        width == ORIGINAL_WIDTH || (add_wide_frame(payload, &main_pak, width) && add_wide_pages(payload, &main_pak, width));
     if (ok && options->texts) ok = add_texts(payload, game_dir);
     if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak);
     pak_close(&main_pak);

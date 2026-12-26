@@ -30,6 +30,8 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 - Wine needs a clean environment (`env -i ...`, see `run_wine` in the tests); it crashed otherwise.
 - Without cnc-ddraw the game needs a screen that offers the exact mode, e.g. Xvfb at 1432x600 for 21:9.
   Otherwise it crashes on start. That is why widescreen depends on scaling.
+- Test whether a page still works, not only how it looks: placing ingredients was broken in widescreen for a while and
+  no screenshot showed it. Compare with the unmodified game. Ingredients need slow synthetic clicks (move, wait, hold).
 - Start the game with its full path. It derives its folder from `argv[0]`.
 
 ## Verification status
@@ -38,7 +40,7 @@ Seen working on a user's 21:9 monitor: installation, campaign start, the scaled 
 restaurants of all three sizes, saving, loading (also saves of the original in the mod and the other way round),
 and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
 
-Known gaps: custom levels have no city music. In widescreen, in-game pages leave the left side black, and the city
+Known gaps: custom levels have no city music. In widescreen, statistics and options leave the left side black, and the city
 zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.
 
 A campaign of our own is not planned.

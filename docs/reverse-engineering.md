@@ -114,6 +114,20 @@ to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
 - `RQ_MISSION.spr` is the info box for tutorial and mission messages. Its right edge is cut to fit the HUD
   frame, so it moves with the right-hand panels.
 
+### Windows and pages
+
+A window has an outer rectangle at `+0x08` (picture, dirty area) and an inner one at `+0x18` (origin and, originally,
+clipping of its gadgets). `sub_47eb60` sets both. Picture windows take their size from the picture, so a page is widened by
+giving it a wider picture and moving only the inner rectangle. `0x47f125` and `0x47f159` are patched to clip to the outer
+rectangle. The picture name is at `+0xf8`. The game loads 24-bit TGA files too.
+
+The recipe page (`BG002.tga`) works this way, see `src/pages.c`. Its clock, date, money and logo are gadgets at y >= 551;
+the functions that add gadgets move them to the left edge. The statistics pages are sprite windows on top of `BG003.tga`.
+
+Placing ingredients uses screen coordinates in the main window's message handler (`sub_43dec0`): the borders at `0x43eb78`,
+`0x43ec4b` and `0x43ec79`, the dough mask (`mask.tga`, 800x600) in `sub_46d330` and the drop position passed on at
+`0x43e9c7`. All are converted to page coordinates. The 800 in `sub_46d330` is the width of the mask and must stay.
+
 ### 8-bit sprites (`.spr`)
 
 33-byte header, run-length data, palette. Header: data size (u32 at 0), width and height (u16 at 7 and 9,

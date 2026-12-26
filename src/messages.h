@@ -20,6 +20,7 @@
 #define MSG_NO_GAME L"Keine pizza2.exe in diesem Ordner."
 #define MSG_UNKNOWN_EXE L"Diese Version der pizza2.exe kenne ich nicht. Es wurde nichts geändert."
 #define MSG_FRAME_FAILED L"Rahmenbild konnte nicht verbreitert werden."
+#define MSG_PAGE_FAILED L"Breite Seitenbilder konnten nicht erstellt werden."
 #define MSG_TEXTS L"Korrigierte Texte: %d"
 #define MSG_TEXTS_SKIPPED L"Texte übersprungen."
 #define MSG_LEVELS L"Eigene Level: %d"

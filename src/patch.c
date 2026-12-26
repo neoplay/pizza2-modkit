@@ -21,7 +21,7 @@
 #define NAME_PAGE_BG003 0x576494u
 
 /* Opcodes of the short jumps used below. */
-enum { JB = 0x72, JE = 0x74, JNE = 0x75, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
+enum { JB = 0x72, JL = 0x7c, JE = 0x74, JNE = 0x75, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
 
 typedef struct {
     Buffer* exe;
@@ -145,7 +145,8 @@ static void hook_sprite_windows(Patcher* p, uint32_t extra) {
     install_hook(p, 0x4737f0, 7, &c);
 }
 
-/* Picture windows: menus are centred, the in-game pages BG002/BG003 move right. esi = name. */
+/* Picture windows: menus are centred and BG003 moves to the right. The recipe page BG002 has a picture as wide as the
+   screen, only the origin of its gadgets (the inner rectangle at +18h) moves. ebp = window, esi = picture name. */
 static void hook_picture_windows(Patcher* p, uint32_t extra) {
     static const char add_x[] = "\x81\x04\x24", cmp_name[] = "\x81\xfe", mov_ecx_ebp[] = "\x8b\xcd";
     if (memcmp(at(p, 0x47e9f5), "\x8b\xcd\xe8", 3) != 0) {
@@ -153,18 +154,30 @@ static void hook_picture_windows(Patcher* p, uint32_t extra) {
         return;
     }
     Code c = {{0}, 0};
-    emit(&c, add_x, 3), emit_u32(&c, extra / 2);
     emit(&c, cmp_name, 2), emit_u32(&c, NAME_PAGE_BG002);
-    int page = emit_short_jump(&c, JE);
+    int other = emit_short_jump(&c, JNE);
+    emit(&c, mov_ecx_ebp, 2);
+    emit_branch(&c, p->cave, 0xe8, 0x47eb60);
+    emit(&c, "\x81\x45\x18", 3), emit_u32(&c, extra); /* add dword [ebp+18h], extra */
+    emit_branch(&c, p->cave, 0xe9, 0x47e9fc);
+    land(&c, other);
+    emit(&c, add_x, 3), emit_u32(&c, extra / 2);
     emit(&c, cmp_name, 2), emit_u32(&c, NAME_PAGE_BG003);
     int menu = emit_short_jump(&c, JNE);
-    land(&c, page);
     emit(&c, add_x, 3), emit_u32(&c, extra - extra / 2);
     land(&c, menu);
     emit(&c, mov_ecx_ebp, 2);
     emit_branch(&c, p->cave, 0xe8, 0x47eb60);
     emit_branch(&c, p->cave, 0xe9, 0x47e9fc);
     install_hook(p, 0x47e9f5, 7, &c);
+
+    /* Clip gadgets to the left edge of the outer rectangle (+8) instead of the inner one (+18h). */
+    if (memcmp(at(p, 0x47f125), "\x8b\x46\x18", 3) != 0 || memcmp(at(p, 0x47f159), "\x8b\x4e\x18", 3) != 0) {
+        p->failed = true;
+        return;
+    }
+    at(p, 0x47f125)[2] = 8;
+    at(p, 0x47f159)[2] = 8;
 }
 
 /* Redirects `address` after checking that it still holds `original`. */
@@ -173,6 +186,68 @@ static void replace_code(Patcher* p, uint32_t address, const char* original, int
         p->failed = true;
     else
         install_hook(p, address, length, code);
+}
+
+/* Moves the clock, the money and the messages of the recipe page to the left end of the wide bottom bar. The origin
+   of the page is at x = extra, so they get negative positions. All gadgets are added by thiscall functions with
+   the arguments (id, x, y, ...). */
+static void move_status_gadgets(Patcher* p, uint32_t extra) {
+    const uint32_t filter = p->cave;
+    Code c = {{0}, 0};
+    emit(&c, "\x50\x8b\x81\xf8\x00\x00\x00\x85\xc0", 9); /* push eax; mov eax, [ecx+0f8h] (picture name); test */
+    int no_name = emit_short_jump(&c, JE);
+    emit(&c, "\x81\x78\x02P02.", 7); /* cmp dword [eax+2], "P02." of BGP02.tga */
+    int other_page = emit_short_jump(&c, JNE);
+    emit(&c, "\x81\x7c\x24\x14", 4), emit_u32(&c, 551); /* cmp dword [esp+14h] (y), 551 */
+    int above_bar = emit_short_jump(&c, JL);
+    emit(&c, "\x81\x7c\x24\x10", 4), emit_u32(&c, 512); /* cmp dword [esp+10h] (x), 512 */
+    int panel = emit_short_jump(&c, JGE);
+    emit(&c, "\x81\x6c\x24\x10", 4), emit_u32(&c, extra); /* sub dword [esp+10h], extra */
+    land(&c, no_name);
+    land(&c, other_page);
+    land(&c, above_bar);
+    land(&c, panel);
+    emit(&c, "\x58\xc3", 2); /* pop eax; ret */
+    append_to_cave(p, &c);
+
+    static const struct {
+        uint32_t address;
+        const char* original;
+        int length;
+    } functions[] = {
+        {0x47f490, "\x6a\xff\x68\x9b\xa2\x55\x00", 7}, /* text */
+        {0x47f1f0, "\x6a\xff\x68\x5b\xa2\x55\x00", 7}, /* button */
+        {0x481490, "\x64\xa1\x00\x00\x00\x00", 6},     /* sprite */
+        {0x481690, "\x6a\xff\x68\x86\xa3\x55\x00", 7}, /* animated sprite */
+        {0x4818a0, "\x6a\xff\x68\xbb\xa3\x55\x00", 7}, /* custom drawing */
+    };
+    for (size_t i = 0; i < sizeof functions / sizeof *functions; i++) {
+        Code hook = {{0}, 0};
+        emit_branch(&hook, p->cave, 0xe8, filter);
+        emit(&hook, functions[i].original, functions[i].length);
+        emit_branch(&hook, p->cave, 0xe9, functions[i].address + (uint32_t)functions[i].length);
+        replace_code(p, functions[i].address, functions[i].original, functions[i].length, &hook);
+    }
+}
+
+/* The recipe page works with the mouse position on the screen, not on the page: it compares it with fixed borders of the
+   pizza area and, in sub_46d330(x, y, mask), with an 800x600 mask of the dough, and places the ingredient there. */
+static void adjust_recipe_mouse(Patcher* p, uint32_t extra) {
+    replace_u32(p, 0x43eb7a, 0x244, 0x244 + extra);
+    replace_u32(p, 0x43ec4c, 0x253, 0x253 + extra);
+    replace_u32(p, 0x43ec7a, 0x253, 0x253 + extra);
+    Code c = {{0}, 0};
+    emit(&c, "\x81\x6c\x24\x04", 4), emit_u32(&c, extra); /* sub dword [esp+4], extra */
+    emit(&c, "\x51\x53\x55\x56\x8b\xf1", 6);
+    emit_branch(&c, p->cave, 0xe9, 0x46d336);
+    replace_code(p, 0x46d330, "\x51\x53\x55\x56\x8b\xf1", 6, &c);
+
+    static const char notify[] = "\x56\x6a\x23\x68\x94\x79\xfe\xff"; /* push esi; push 23h; push message */
+    Code place = {{0}, 0};
+    emit(&place, "\x81\x2e", 2), emit_u32(&place, extra); /* sub dword [esi], extra; esi = mouse position */
+    emit(&place, notify, 8);
+    emit_branch(&place, p->cave, 0xe9, 0x43e9cf);
+    replace_code(p, 0x43e9c7, notify, 8, &place);
 }
 
 /* The picture on the options page is a gadget at x=0. */
@@ -245,7 +320,7 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
         {0x56d604, 800},                                                    /* display mode */
         {0x43ccbd, 800}, {0x43ccd9, 800}, {0x43ccd2, 860}, {0x43d0a9, 800}, /* window rectangles */
         {0x43f0a7, 800}, {0x4740a9, 800}, {0x4802fa, 800}, {0x4ab189, 800}, /* GUI area */
-        {0x46d3d4, 800}, {0x46d42c, 800}, {0x43e582, 800}, {0x43f1d6, 800}, /* off-screen surfaces */
+        {0x43e582, 800}, {0x43f1d6, 800},                                   /* off-screen surfaces */
         {0x577180, 596}, {0x577188, 596},                                   /* city viewport */
     };
     for (size_t i = 0; i < sizeof widths / sizeof *widths; i++)
@@ -256,10 +331,14 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     /* Use the widened sprite under its own name, so the original executable is unaffected. */
     if (memcmp(at(p, NAME_FRAME), "BG001.spr", 10) != 0) return false;
     memcpy(at(p, NAME_FRAME), "BGW01.spr", 9);
+    if (memcmp(at(p, NAME_PAGE_BG002), "BG002.tga", 10) != 0) return false;
+    memcpy(at(p, NAME_PAGE_BG002), "BGP02.tga", 9);
 
     hook_sprite_windows(p, extra);
     hook_picture_windows(p, extra);
     move_options_picture(p, extra);
+    move_status_gadgets(p, extra);
+    adjust_recipe_mouse(p, extra);
     allow_view_beyond_map(p);
     centre_narrow_maps(p);
     return !p->failed;
