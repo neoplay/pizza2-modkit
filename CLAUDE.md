@@ -13,7 +13,8 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 
 ## Releases
 
-Run the tests, add a section `## vX.Y.Z` to `CHANGELOG.md`, push it, then push a tag of that name.
+Run the tests, add a section `## vX.Y.Z` to `CHANGELOG.md`, push it, then push a tag of that name
+or start the workflow by hand on GitHub ("Actions", "Release", "Run workflow"). Sessions in the cloud may not push tags.
 `.github/workflows/release.yml` builds the package and publishes it; versions below 1.0 are marked as early ones.
 
 ## Rules
