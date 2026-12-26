@@ -1033,6 +1033,13 @@ static bool check_preview(const char* city) {
     return difference >= 0 && difference < 20;
 }
 
+/* Everything the cities are made of has to be on offer. */
+static bool check_offered(const Map* map) {
+    for (int cell = 0; cell < map->columns * map->rows; cell++)
+        if (map->tiles[cell].object != NO_OBJECT && !assets_placeable(&assets, map->tiles[cell].object)) return false;
+    return true;
+}
+
 static bool check_city(const char* city) {
     wchar_t path[PATH_CAP];
     Buffer file, first = {NULL, 0}, second = {NULL, 0};
@@ -1043,7 +1050,7 @@ static bool check_city(const char* city) {
     if (ok) {
         ok = map_save(&map, &assets.objects, &first) && first.size == file.size;
         /* the rules have to accept the original cities */
-        ok = ok && check_map(&map, problems) == 0 && check_footprints(&map) && check_editing(&map);
+        ok = ok && check_map(&map, problems) == 0 && check_offered(&map) && check_footprints(&map) && check_editing(&map);
         map_free(&map);
     }
     if (ok && (ok = map_load(&map, &first, &assets.objects))) {

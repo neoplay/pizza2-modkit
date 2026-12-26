@@ -128,8 +128,7 @@
 #define ED_GROUP_SIGHTS L"Sehenswürdigkeiten"
 #define ED_GROUP_SIGNS L"Schilder"
 #define ED_GROUP_OTHER L"Sonstiges"
-#define ED_GROUP_CITY L"Alles aus den Städten"
-#define ED_GROUP_ALL L"Alle Objekte des Spiels"
+#define ED_GROUP_ALL L"Alle Objekte"
 #define ED_SEARCH L"Suchen"
 #define ED_HELP_FOOTPATHS                                                                        \
     L"Klicken Sie Punkt für Punkt, wo die Leute gehen sollen. Rechtsklick beendet den Weg.\n\n" \

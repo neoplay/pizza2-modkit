@@ -33,22 +33,6 @@ static bool load_names(ObjectNames* objects, const Buffer* index) {
     return position == index->size;
 }
 
-static void note_used_objects(Assets* assets, const wchar_t* game_dir) {
-    for (int i = 0; i < CITY_COUNT; i++) {
-        wchar_t path[PATH_CAP];
-        Buffer file;
-        Map map;
-        format_path(path, PATH_CAP, L"%ls\\Isokarten\\%hs.iso", game_dir, CITIES[i]);
-        if (!read_file(path, &file)) continue;
-        if (map_load(&map, &file, &assets->objects)) {
-            for (int cell = 0; cell < map.columns * map.rows; cell++)
-                if (map.tiles[cell].object != NO_OBJECT) assets->used_in_cities[map.tiles[cell].object] = true;
-            map_free(&map);
-        }
-        buffer_free(&file);
-    }
-}
-
 bool assets_open(Assets* assets, const wchar_t* game_dir) {
     Buffer index;
     memset(assets, 0, sizeof *assets);
@@ -60,8 +44,6 @@ bool assets_open(Assets* assets, const wchar_t* game_dir) {
     const size_t count = (size_t)assets->objects.count;
     assets->sprites = calloc(count, sizeof *assets->sprites);
     assets->loaded = calloc(count, sizeof *assets->loaded);
-    assets->used_in_cities = calloc(count, sizeof *assets->used_in_cities);
-    note_used_objects(assets, game_dir);
     return true;
 }
 
@@ -69,10 +51,19 @@ void assets_close(Assets* assets) {
     for (int i = 0; assets->sprites && i < assets->objects.count; i++) free(assets->sprites[i].pixels);
     free(assets->sprites);
     free(assets->loaded);
-    free(assets->used_in_cities);
     free(assets->objects.names);
     pak_close(&assets->archive);
     memset(assets, 0, sizeof *assets);
+}
+
+bool assets_placeable(const Assets* assets, int object) {
+    /* The first objects of the list are for restaurants. No city uses one of them, no restaurant one of the others. */
+    enum { FIRST_CITY_OBJECT = 1612 };
+    static const char* const not_for_maps[] = {"BAU_HQ",   "BAU_LAGER", "BAU_PIZZ", "BAU_POLIZEI", "H_BAUSTELLE", "H_HQ",
+                                               "H_LAGER_", "H_PIZZ",    "H_RUINE",  "W_KLASS_E" /* unfinished */};
+    for (size_t i = 0; i < sizeof not_for_maps / sizeof *not_for_maps; i++)
+        if (_strnicmp(assets->objects.names[object], not_for_maps[i], strlen(not_for_maps[i])) == 0) return false;
+    return object >= FIRST_CITY_OBJECT;
 }
 
 bool is_sight(int object) { return object >= 2152 && object <= 2173; } /* type 11 in the table at 0x566698 */

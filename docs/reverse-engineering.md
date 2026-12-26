@@ -196,6 +196,9 @@ position in this list. Names tell the purpose: `H_` buildings with a function (`
 storehouse, `H_LIEFERANT` supplier, `H_STADTVER` city hall, which is the landmark of the city), `W_` homes, `B_` trees. The digit
 at the end is the direction.
 
+The first 1612 objects are for restaurants, the others for cities; no map uses both. `BAU_HQ`, `BAU_LAGER`, `BAU_PIZZ`,
+`BAU_POLIZEI`, `H_BAUSTELLE`, `H_HQ`, `H_LAGER_`, `H_PIZZ` and `H_RUINE` appear in no city, the game puts them there while playing.
+
 How much ground an object covers is not in the map or this list. Pictures are drawn as if every object stood on 3 x 3 cells
 around its own, and none covers more. The exact footprint follows from the lower edge of the picture (`find_footprint` in
 `src/editor/assets.c`). In all ten cities at most 0.1 % of the paths and lanes run through a building's footprint, compared

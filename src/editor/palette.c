@@ -14,12 +14,14 @@ enum {
     GROUP_SIGHTS,
     GROUP_SIGNS,
     GROUP_OTHER,
-    GROUP_CITY,
-    GROUP_ALL
+    GROUP_ALL,
+    GROUP_COUNT
 };
 
-static const wchar_t* const GROUPS[] = {ED_GROUP_FUNCTION, ED_GROUP_HOMES, ED_GROUP_PLANTS, ED_GROUP_LIGHTS, ED_GROUP_SIGHTS,
-                                        ED_GROUP_SIGNS,    ED_GROUP_OTHER, ED_GROUP_CITY,   ED_GROUP_ALL};
+static const wchar_t* const GROUPS[GROUP_COUNT] = {
+    [GROUP_FUNCTION] = ED_GROUP_FUNCTION, [GROUP_HOMES] = ED_GROUP_HOMES,   [GROUP_PLANTS] = ED_GROUP_PLANTS,
+    [GROUP_LIGHTS] = ED_GROUP_LIGHTS,     [GROUP_SIGHTS] = ED_GROUP_SIGHTS, [GROUP_SIGNS] = ED_GROUP_SIGNS,
+    [GROUP_OTHER] = ED_GROUP_OTHER,       [GROUP_ALL] = ED_GROUP_ALL};
 
 static const struct {
     const char* prefix;
@@ -88,16 +90,13 @@ void palette_refill(Palette* palette) {
     GetWindowTextW(palette->search, text, NAME_SIZE);
     snprintf(search, sizeof search, "%ls", text);
     _strupr(search);
-    if (*search && group != GROUP_ALL) group = GROUP_CITY; /* nobody remembers which group something is in */
+    if (*search) group = GROUP_ALL; /* nobody remembers which group something is in */
     SendMessageW(palette->list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(palette->list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < palette->assets->objects.count; i++) {
         const char* name = palette->assets->objects.names[i];
-        const bool wanted = group == GROUP_ALL    ? true
-                            : group == GROUP_CITY ? palette->assets->used_in_cities[i]
-                            : group == GROUP_OTHER
-                                ? palette->assets->used_in_cities[i] && group_of(palette->assets, i) == GROUP_OTHER
-                                : group_of(palette->assets, i) == group;
+        const bool wanted =
+            assets_placeable(palette->assets, i) && (group == GROUP_ALL || group_of(palette->assets, i) == group);
         if (wanted && matches(name, search)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
     }
     SendMessageW(palette->list, WM_SETREDRAW, TRUE, 0);

@@ -24,7 +24,6 @@ typedef struct {
     ObjectNames objects;
     Sprite* sprites; /* loaded on demand, one per object */
     bool* loaded;
-    bool* used_in_cities; /* objects that appear in one of the original cities */
 } Assets;
 
 enum { GROUND_WIDTH = 4096, GROUND_HEIGHT = 2048 };
@@ -34,6 +33,10 @@ void assets_close(Assets* assets);
 
 typedef enum { CLASS_BUILDING, CLASS_PLANT, CLASS_OTHER } ObjectClass;
 ObjectClass assets_class(const Assets* assets, int object);
+
+/* False for what does not belong on a city map: furniture, and what the game puts there itself, such as building sites and
+   the roofs of the players' buildings. */
+bool assets_placeable(const Assets* assets, int object);
 
 /* The landmarks of the cities. Other objects that start with S_ are signs. */
 bool is_sight(int object);
