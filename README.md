@@ -15,6 +15,8 @@ removed again at any time.
 2. Start `Pizza2-Modkit.exe` and select your game folder.
 3. Click **Spielen** ("Play").
 
+`Pizza2-Mapeditor.exe` in the same folder edits the maps of your own levels. Install them with the mod-kit afterwards.
+
 The user interface is in German, like the supported version of the game.
 
 ## Building
@@ -22,7 +24,7 @@ The user interface is in German, like the supported version of the game.
 The program is cross-compiled on Linux with MinGW-w64 (`gcc-mingw-w64-i686` on Debian and Ubuntu):
 
 ```sh
-make            # build/Pizza2-Modkit.exe
+make            # build/Pizza2-Modkit.exe and build/Pizza2-Mapeditor.exe
 make package    # build/Pizza2-Modkit.zip
 ```
 

@@ -25,7 +25,7 @@ setup() {
     PREFIX=$WORK/prefix-$1 KIT=$WORK/kit-$1 GROUP=$1
     cp -a "$WORK/prefix" "$PREFIX"
     mkdir -p "$KIT"
-    cp -r "$ROOT/build/Pizza2-Modkit.exe" "$ROOT/levels" "$ROOT/third_party/cnc-ddraw" "$KIT/"
+    cp -r "$ROOT/build/Pizza2-Modkit.exe" "$ROOT/build/Pizza2-Mapeditor.exe" "$ROOT/levels" "$ROOT/third_party/cnc-ddraw" "$KIT/"
 }
 report() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; sed 's/^/      /' "$KIT/modkit-log.txt"; fi; }
 new_game() { # the large archives are only linked
@@ -105,9 +105,20 @@ test_bad_input() {
     [ -e "$DIR/daten/zol.ini" ]; report $? "old BASIS keyword still works"
 }
 
-for group in test_output test_user_files test_bad_input; do $group >"$WORK/$group.log" 2>&1 & done
+test_maps() {
+    setup maps; new_game a
+    run_wine "$KIT/Pizza2-Mapeditor.exe" "--check=Z:${DIR//\//\\}"; report $? "map editor reads and writes all cities"
+    sed 's/"znb"/"z00"/' "$KIT/levels/znb.txt" >"$KIT/levels/z00.txt"
+    cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"
+    modkit --resolution=1920x1080 --install
+    cmp -s "$DIR/Isokarten/z00.iso" "$DIR/Isokarten/Lon.iso" && cmp -s "$DIR/Isokarten/znb.iso" "$DIR/Isokarten/Ber.iso" &&
+        [ "$(cat "$DIR/Backgrounds/z00.tga")" = ground ]
+    report $? "levels with a map and ground of their own"
+}
+
+for group in test_output test_user_files test_bad_input test_maps; do $group >"$WORK/$group.log" 2>&1 & done
 wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 38 ]
+[ "$failed" = 0 ] && [ "$passed" = 40 ]

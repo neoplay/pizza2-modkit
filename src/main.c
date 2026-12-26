@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game_dir.h"
 #include "install.h"
 #include "messages.h"
 
@@ -17,8 +18,6 @@ enum {
     FEATURE_COUNT
 };
 enum { ID_BROWSE = 10, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_FEATURE = 20 };
-
-#define SECTION L"modkit"
 
 static const struct {
     const wchar_t *key, *old_key, *label;
@@ -79,8 +78,8 @@ static bool launch_game(void) {
 /* Falls back to the key names of the first release. */
 static void read_setting(const wchar_t* key, const wchar_t* old_key, const wchar_t* fallback, wchar_t* out, DWORD size) {
     wchar_t old_value[PATH_CAP];
-    GetPrivateProfileStringW(SECTION, old_key, fallback, old_value, PATH_CAP, config_path);
-    GetPrivateProfileStringW(SECTION, key, old_value, out, size, config_path);
+    GetPrivateProfileStringW(SETTINGS_SECTION, old_key, fallback, old_value, PATH_CAP, config_path);
+    GetPrivateProfileStringW(SETTINGS_SECTION, key, old_value, out, size, config_path);
 }
 
 static bool feature_checked(int feature) { return SendMessageW(feature_box[feature], BM_GETCHECK, 0, 0) == BST_CHECKED; }
@@ -90,10 +89,10 @@ static void save_settings(void) {
     GetWindowTextW(game_dir_edit, game_dir, PATH_CAP);
     trim_path(game_dir);
     GetWindowTextW(resolution_edit, resolution, 40);
-    WritePrivateProfileStringW(SECTION, L"game_dir", game_dir, config_path);
-    WritePrivateProfileStringW(SECTION, L"resolution", resolution, config_path);
+    WritePrivateProfileStringW(SETTINGS_SECTION, L"game_dir", game_dir, config_path);
+    WritePrivateProfileStringW(SETTINGS_SECTION, L"resolution", resolution, config_path);
     for (int i = 0; i < FEATURE_COUNT; i++)
-        WritePrivateProfileStringW(SECTION, FEATURES[i].key, feature_checked(i) ? L"1" : L"0", config_path);
+        WritePrivateProfileStringW(SETTINGS_SECTION, FEATURES[i].key, feature_checked(i) ? L"1" : L"0", config_path);
 }
 
 /* ---- window ---- */
@@ -199,29 +198,10 @@ static HWND add_control(const wchar_t* class_name, const wchar_t* text, DWORD st
     return control;
 }
 
-static bool contains_game(const wchar_t* folder) {
-    wchar_t path[PATH_CAP];
-    format_path(path, PATH_CAP, L"%ls\\pizza2.exe", folder);
-    return file_exists(path);
-}
-
-/* Looks next to the mod-kit and in the default folder of the game's setup. */
-static void find_game(void) {
-    wchar_t programs[MAX_PATH], folder[PATH_CAP];
-    if (contains_game(kit_dir)) {
-        wcscpy(game_dir, kit_dir);
-        return;
-    }
-    /* C:\Program Files (x86) on 64-bit Windows, because this is a 32-bit program */
-    if (SHGetFolderPathW(NULL, CSIDL_PROGRAM_FILES, NULL, SHGFP_TYPE_CURRENT, programs) != S_OK) return;
-    format_path(folder, PATH_CAP, L"%ls\\Software2000\\Pizza Connection 2", programs);
-    if (contains_game(folder)) wcscpy(game_dir, folder);
-}
-
 static void create_controls(void) {
     wchar_t text[PATH_CAP];
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
-    if (!*game_dir) find_game();
+    if (!*game_dir) find_game(kit_dir, game_dir);
     add_control(L"STATIC", UI_GAME_DIR, 0, 16, 14, 400, 20, 0);
     game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 36, 410, 26, 0);
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
@@ -329,7 +309,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     (void)previous, (void)command_line, (void)show;
     GetModuleFileNameW(NULL, kit_dir, PATH_CAP);
     *wcsrchr(kit_dir, '\\') = 0;
-    format_path(config_path, PATH_CAP, L"%ls\\modkit.ini", kit_dir);
+    format_path(config_path, PATH_CAP, L"%ls\\" SETTINGS_FILE, kit_dir);
 
     int count;
     wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);

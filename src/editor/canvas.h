@@ -1,0 +1,50 @@
+/* The map view: shows the scene with overlays, and handles selecting, moving and placing objects. */
+#ifndef CANVAS_H
+#define CANVAS_H
+
+#include "document.h"
+#include "scene.h"
+
+enum { LAYER_FOOTPATHS, LAYER_LANES, LAYER_CROSSINGS, LAYER_GRID, LAYER_COUNT };
+
+typedef struct {
+    HWND window;
+    Document* document; /* NULL while no level is open */
+    Assets* assets;
+    Scene* scene;
+    bool layers[LAYER_COUNT];
+    int brush;         /* object being placed, or NO_OBJECT to select */
+    double x, y, zoom; /* top left corner of the view in the ground picture, and scale */
+
+    bool* selected; /* one per cell */
+    int selected_count;
+
+    enum { DRAG_NONE, DRAG_VIEW, DRAG_OBJECTS, DRAG_FRAME } drag;
+    POINT drag_start, mouse; /* in the window */
+    int drag_cell;           /* where the grabbed object stands */
+    bool dragged;            /* moved far enough to be more than a click */
+    bool mouse_inside;
+} Canvas;
+
+/* Notifications to the parent window, sent as WM_COMMAND with the canvas as sender. */
+enum { CANVAS_CHANGED = 1, CANVAS_POINTED, CANVAS_VIEW_MOVED, CANVAS_BRUSH_CHANGED };
+
+bool canvas_register(HINSTANCE instance);
+HWND canvas_create(Canvas* canvas, HWND parent, int id);
+
+void canvas_document_opened(Canvas* canvas); /* resets selection and view */
+void canvas_set_brush(Canvas* canvas, int object);
+void canvas_center(Canvas* canvas, double x, double y);
+void canvas_zoom(Canvas* canvas, int steps, POINT around);
+void canvas_undo(Canvas* canvas);
+void canvas_redo(Canvas* canvas);
+void canvas_delete_selection(Canvas* canvas);
+void canvas_rotate(Canvas* canvas); /* the brush or the selected objects */
+void canvas_select_none(Canvas* canvas);
+int canvas_cell_under_mouse(const Canvas* canvas);
+RECT canvas_visible_area(const Canvas* canvas); /* in the ground picture */
+
+/* Picture of an object with alpha channel, for AlphaBlend. The caller deletes it. */
+HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, bool warn);
+
+#endif

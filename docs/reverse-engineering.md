@@ -31,7 +31,8 @@ it to 1 enables loose files. Folders are chosen by file type, e.g. `daten\`, `sp
 
 A city is `daten\<id>.ini`, plain text in code page 1252. Free play lists `daten\*.ini` from disk, then from
 the archive, and drops duplicate ids. The position in the list selects sounds, so the original cities must
-stay first and in order.
+stay first and in order. The list is sorted by file name, so ids of levels have to come after `yor`; the map editor uses
+`z00` to `zzz`. The file cannot be called anything but `<id>.ini`: the level is listed, but the game hangs when it starts.
 
 The city is loaded by its `SHORT` value, not by file name, and needs these files with that id:
 `daten\names_<id>.txt`, `sprites\maps\<id>.spr`, `sprites\op_back.<id>.spr` (options page),
@@ -126,7 +127,7 @@ people and cars move. All values are little endian, 32 bits unless noted, and -1
   the visible area, columns, rows.
 - Start view x, y; four scroll limits (recalculated); 1, 1, 0, 0; 1; 1 = has a background; its name (30 bytes); 6 bytes that
   do not matter.
-- Number of footpath nodes and car nodes, then the nodes, 38 bytes each: u8, number (i16), u8, u8, cell, x, y, eight links
+- Number of footpath nodes and car nodes, then the nodes, 34 bytes each: u8, number (i16), u8, u8, cell, x, y, eight links
   (i16, index into the same list), u8. Footpaths link in both directions, car lanes only in driving direction. x and y are
   the middle of the cell on the ground.
 - Cells row by row. `1, n` skips n empty cells. Other cells: 0, own index, i16 -1, *crossing* (0 or -1), 0, 0, 0, -1, four
@@ -142,7 +143,8 @@ below y, the ground under a cell is one cell height below y.
 and Berlin.
 
 A changed map was tested in the game as a custom level: removed and exchanged buildings and new objects appear, people and
-cars keep moving. Not tested: moving buildings that can be rented, changed path networks, maps of another size.
+cars keep moving. Restaurants for rent
+can be moved. Not tested: changed path networks, maps of another size.
 
 ### Objects
 

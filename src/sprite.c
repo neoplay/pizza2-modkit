@@ -13,6 +13,13 @@ static void write_u16(uint8_t* p, int value) {
     p[1] = (uint8_t)(value >> 8);
 }
 
+void sprite_placement(const Buffer* sprite, int* x, int* y, int* canvas_width, int* canvas_height) {
+    *x = (int16_t)read_u16(sprite->data + 11);
+    *y = (int16_t)read_u16(sprite->data + 13);
+    *canvas_width = read_u16(sprite->data + 19);
+    *canvas_height = read_u16(sprite->data + 21);
+}
+
 void sprite_move(Buffer* sprite, int columns) { write_u16(sprite->data + 11, read_u16(sprite->data + 11) + columns); }
 
 /* Offset behind the run-length data, 0 if the sprite is damaged. */

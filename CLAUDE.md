@@ -46,4 +46,8 @@ Known gaps: custom levels have no city music. In widescreen the city zoomed out 
 Menus, the loading picture and videos keep their original format with black sides on purpose.
 For a crash report from a user see "Crash reports" in `docs/reverse-engineering.md`. Package after committing, so that the
 report names the commit instead of `-dirty`.
+The map editor (`src/editor`) is a second program in the same folder. It edits objects so far; editing the ground picture
+and the path networks is planned, so that whole cities can be built. `map.c` is the model and file format, `document.c` the
+level with its undo history, `scene.c` the drawing, `canvas.c` the interaction. A level's map and ground are
+`levels/<id>.iso` and `levels/<id>.tga` in the mod-kit folder. Maps are made from the user's game, so never commit them.
 A campaign of our own is not planned.

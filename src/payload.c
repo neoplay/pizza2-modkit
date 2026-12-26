@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "level.h"
 #include "messages.h"
 #include "pages.h"
 #include "pak.h"
@@ -11,10 +12,7 @@
 #include "pause.h"
 #include "room.h"
 
-#define CODEPAGE_GAME 1252
 #define MAX_TITLE 14 /* longer names are cut off in the HUD */
-
-static const char* const CITIES[] = {"ber", "lon", "mad", "mos", "par", "rio", "rom", "syd", "tok", "yor"};
 
 static const char SCALER_CONFIG[] =
     "[ddraw]\r\nwidth=0\r\nheight=0\r\nfullscreen=true\r\nwindowed=true\r\nmaintas=true\r\nadjmouse=true\r\n"
@@ -104,66 +102,6 @@ static bool add_texts(Payload* payload, const wchar_t* game_dir) {
 
 /* ---- custom levels ---- */
 
-static bool is_original_city(const char* id) {
-    for (size_t i = 0; i < sizeof CITIES / sizeof *CITIES; i++)
-        if (strcmp(id, CITIES[i]) == 0) return true;
-    return false;
-}
-
-/* Reads the quoted value of a line such as: NAME "Berlin" */
-static bool read_field(const char* text, const char* key, char* out, size_t capacity) {
-    size_t key_length = strlen(key);
-    for (const char* line = text; line; line = strchr(line, '\n')) {
-        if (*line == '\n') line++;
-        if (strncmp(line, key, key_length) != 0 || (line[key_length] != ' ' && line[key_length] != '\t')) continue;
-        size_t line_length = strcspn(line, "\r\n");
-        const char* start = memchr(line, '"', line_length);
-        if (!start) return false;
-        start++;
-        const char* stop = memchr(start, '"', line_length - (size_t)(start - line));
-        if (!stop || (size_t)(stop - start) >= capacity) return false;
-        memcpy(out, start, (size_t)(stop - start));
-        out[stop - start] = 0;
-        return true;
-    }
-    return false;
-}
-
-/* Reads the city id of the "// BASE ber" line. "BASIS" was used by the first releases. */
-static bool read_base_city(const char* text, char base[4]) {
-    const char* line = strstr(text, "// BASE ");
-    size_t skip = 8;
-    if (!line) {
-        line = strstr(text, "// BASIS ");
-        skip = 9;
-    }
-    if (!line) return false;
-    strncpy(base, line + skip, 3);
-    base[3] = 0;
-    return is_original_city(base);
-}
-
-/* Converts UTF-8 to the game's code page with CRLF line ends. */
-static bool encode_for_game(const char* text, int size, Buffer* out) {
-    int wide_size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, size, NULL, 0);
-    if (wide_size == 0) return false;
-    wchar_t* wide = malloc((size_t)wide_size * sizeof *wide);
-    MultiByteToWideChar(CP_UTF8, 0, text, size, wide, wide_size);
-    int narrow_size = WideCharToMultiByte(CODEPAGE_GAME, 0, wide, wide_size, NULL, 0, NULL, NULL);
-    char* narrow = malloc((size_t)narrow_size);
-    WideCharToMultiByte(CODEPAGE_GAME, 0, wide, wide_size, narrow, narrow_size, NULL, NULL);
-    free(wide);
-    out->data = malloc((size_t)narrow_size * 2);
-    out->size = 0;
-    for (int i = 0; i < narrow_size; i++) {
-        if (narrow[i] == '\r') continue;
-        if (narrow[i] == '\n') out->data[out->size++] = '\r';
-        out->data[out->size++] = (uint8_t)narrow[i];
-    }
-    free(narrow);
-    return true;
-}
-
 static bool valid_level_id(const wchar_t* id, char narrow[4]) {
     if (wcslen(id) != 3) {
         log_line(MSG_LEVEL_NAME_LENGTH, id);
@@ -184,10 +122,18 @@ static bool valid_level_id(const wchar_t* id, char narrow[4]) {
     return true;
 }
 
-/* Copies map, preview, names and pictures of the base city under the level's id. */
-static bool add_level_assets(Payload* payload, const wchar_t* id, const char* base, const wchar_t* game_dir, Pak* main_pak,
-                             Pak* iso_pak, int width) {
-    enum { FROM_PAK = 4, ASSETS = 5 };
+/* Files made with the map editor lie next to the description of the level. */
+static bool read_own_file(const wchar_t* kit_dir, const wchar_t* id, const wchar_t* extension, Buffer* out) {
+    wchar_t path[PATH_CAP];
+    format_path(path, PATH_CAP, L"%ls\\levels\\%ls.%ls", kit_dir, id, extension);
+    return file_exists(path) && read_file(path, out);
+}
+
+/* Map and ground picture come from the level itself if it has them. Everything else, and what is missing, is copied from
+   the base city. */
+static bool add_level_assets(Payload* payload, const wchar_t* id, const char* base, const wchar_t* game_dir,
+                             const wchar_t* kit_dir, Pak* main_pak, Pak* iso_pak, int width) {
+    enum { GROUND = 3, FROM_PAK = 4, ASSETS = 5 };
     const struct {
         Pak* pak;
         const char* source;
@@ -203,10 +149,11 @@ static bool add_level_assets(Payload* payload, const wchar_t* id, const char* ba
     bool ok = true;
     for (int i = 0; ok && i < FROM_PAK; i++) {
         char source[REL_CAP];
+        if (i == GROUND && read_own_file(kit_dir, id, L"tga", &content[i])) continue;
         snprintf(source, sizeof source, assets[i].source, base);
         ok = pak_read_named(assets[i].pak, source, &content[i]);
     }
-    if (ok) {
+    if (ok && !read_own_file(kit_dir, id, L"iso", &content[FROM_PAK])) {
         wchar_t map[PATH_CAP];
         format_path(map, PATH_CAP, L"%ls\\Isokarten\\%hs.iso", game_dir, base);
         ok = read_file(map, &content[FROM_PAK]);
@@ -223,8 +170,8 @@ static bool add_level_assets(Payload* payload, const wchar_t* id, const char* ba
     return ok && (width == ORIGINAL_WIDTH || add_wide_pause_picture(payload, main_pak, base, id, width));
 }
 
-static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, const wchar_t* game_dir, Pak* main_pak,
-                      Pak* iso_pak, int width) {
+static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, const wchar_t* game_dir,
+                      const wchar_t* kit_dir, Pak* main_pak, Pak* iso_pak, int width) {
     char narrow_id[4], base[4], short_name[64], title[128];
     Buffer source, encoded = {NULL, 0};
     if (!valid_level_id(id, narrow_id)) return false;
@@ -239,16 +186,16 @@ static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, 
         size -= 3;
     }
     bool ok = false;
-    if (!read_base_city(text, base))
+    if (!level_read_base(text, base))
         log_line(MSG_LEVEL_BASE, id);
-    else if (!read_field(text, "SHORT", short_name, sizeof short_name) || strcmp(short_name, narrow_id) != 0)
+    else if (!level_read_field(text, "SHORT", short_name, sizeof short_name) || strcmp(short_name, narrow_id) != 0)
         log_line(MSG_LEVEL_SHORT, id, id);
-    else if (!read_field(text, "NAME", title, sizeof title))
+    else if (!level_read_field(text, "NAME", title, sizeof title))
         log_line(MSG_LEVEL_TITLE, id);
-    else if (!encode_for_game(text, size, &encoded))
+    else if (!level_encode(text, size, &encoded))
         log_line(MSG_LEVEL_ENCODING, id);
     else
-        ok = add_level_assets(payload, id, base, game_dir, main_pak, iso_pak, width);
+        ok = add_level_assets(payload, id, base, game_dir, kit_dir, main_pak, iso_pak, width);
     buffer_free(&source);
     if (!ok) {
         buffer_free(&encoded);
@@ -258,13 +205,14 @@ static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, 
     format_path(target, REL_CAP, L"daten\\%ls.ini", id);
     add_file(payload, target, encoded);
     if (strlen(title) > MAX_TITLE) log_line(MSG_LEVEL_LONG_TITLE, id);
+    if (strcmp(narrow_id, CITIES[CITY_COUNT - 1]) < 0) log_line(MSG_LEVEL_ORDER, id); /* see add_original_cities */
     return true;
 }
 
 /* The game lists loose cities before archived ones and derives sounds from the position in that
    list. Loose copies of the original cities keep them first and in order. */
 static void add_original_cities(Payload* payload, Pak* main_pak) {
-    for (size_t i = 0; i < sizeof CITIES / sizeof *CITIES; i++) {
+    for (size_t i = 0; i < CITY_COUNT; i++) {
         char source[REL_CAP];
         wchar_t target[REL_CAP];
         Buffer content;
@@ -289,7 +237,7 @@ static void add_levels(Payload* payload, const wchar_t* game_dir, const wchar_t*
                 if (extension) *extension = 0;
                 _wcslwr(id);
                 format_path(path, PATH_CAP, L"%ls\\levels\\%ls", kit_dir, found.cFileName);
-                if (add_level(payload, path, id, game_dir, main_pak, &iso_pak, width)) count++;
+                if (add_level(payload, path, id, game_dir, kit_dir, main_pak, &iso_pak, width)) count++;
             } while (FindNextFileW(search, &found));
             pak_close(&iso_pak);
         }
@@ -383,7 +331,7 @@ static bool add_wide_rooms(Payload* payload, const wchar_t* game_dir, int width)
 static bool add_wide_pictures(Payload* payload, const wchar_t* game_dir, Pak* main_pak, int width) {
     bool ok = add_wide_frame(payload, main_pak, width) && add_wide_pages(payload, main_pak, width) &&
               add_wide_rooms(payload, game_dir, width);
-    for (size_t i = 0; ok && i < sizeof CITIES / sizeof *CITIES; i++) {
+    for (size_t i = 0; ok && i < CITY_COUNT; i++) {
         wchar_t id[4];
         format_path(id, 4, L"%hs", CITIES[i]);
         ok = add_wide_pause_picture(payload, main_pak, CITIES[i], id, width);

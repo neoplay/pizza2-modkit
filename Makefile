@@ -7,12 +7,29 @@ LDLIBS  := -lole32 -lshell32 -lgdi32 -luuid
 
 BUILD   := build
 EXE     := $(BUILD)/Pizza2-Modkit.exe
+EDITOR  := $(BUILD)/Pizza2-Mapeditor.exe
 CRASHLOG := $(BUILD)/modkit_crashlog.dll
 PACKAGE := $(BUILD)/Pizza2-Modkit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
+# The editor uses these parts of the mod-kit.
+SHARED  := common game_dir level pak sprite tga
+EDITOR_OBJECTS := $(patsubst src/editor/%.c,$(BUILD)/editor/%.o,$(wildcard src/editor/*.c)) \
+                  $(SHARED:%=$(BUILD)/%.o) $(BUILD)/editor/resources.o
+
+all: $(EXE) $(EDITOR)
+
 $(EXE): $(OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(EDITOR): $(EDITOR_OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lcomctl32 -lmsimg32
+
+$(BUILD)/editor/%.o: src/editor/%.c $(wildcard src/editor/*.h) $(wildcard src/*.h) Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(BUILD)/editor/resources.o: src/editor/editor.rc src/app.manifest | $(BUILD)
+	$(WINDRES) -I src/editor $< $@
 
 $(BUILD)/%.o: src/%.c $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -29,21 +46,21 @@ $(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) | $(BUILD)
 	$(WINDRES) -I src -I $(BUILD) $< $@
 
 $(BUILD):
-	mkdir -p $@
+	mkdir -p $@/editor
 
-package: $(EXE)
+package: all
 	rm -rf $(PACKAGE) $(PACKAGE).zip
 	mkdir -p $(PACKAGE)
-	cp -r $(EXE) README.md levels third_party/cnc-ddraw $(PACKAGE)/
+	cp -r $(EXE) $(EDITOR) README.md levels third_party/cnc-ddraw $(PACKAGE)/
 	cd $(BUILD) && python3 -m zipfile -c Pizza2-Modkit.zip Pizza2-Modkit
 
-test: $(EXE)
+test: all
 	tests/run_tests.sh "$(GAME_DIR)"
 
 format:
-	clang-format -i src/*.c src/*.h src/crashlog/*.c
+	clang-format -i src/*.c src/*.h src/crashlog/*.c src/editor/*.c src/editor/*.h
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: package test format clean FORCE
+.PHONY: all package test format clean FORCE
