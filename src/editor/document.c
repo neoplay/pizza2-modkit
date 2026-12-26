@@ -156,7 +156,7 @@ static bool save_ground(const Document* document, const wchar_t* kit_dir, wchar_
     return ok;
 }
 
-bool document_save(Document* document, const Assets* assets, const wchar_t* kit_dir) {
+bool document_save(Document* document, const Assets* assets, const wchar_t* kit_dir, const Buffer* preview) {
     wchar_t path[PATH_CAP];
     Buffer file;
     level_path(path, kit_dir, document->id, L"iso");
@@ -164,6 +164,10 @@ bool document_save(Document* document, const Assets* assets, const wchar_t* kit_
     bool ok = write_file(path, file.data, file.size);
     buffer_free(&file);
     if (ok && document->own_ground) ok = save_ground(document, kit_dir, path);
+    if (ok) {
+        level_path(path, kit_dir, document->id, L"spr");
+        ok = write_file(path, preview->data, preview->size);
+    }
     if (ok)
         document->saved_position = document->history_position;
     else

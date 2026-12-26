@@ -169,6 +169,10 @@ crossings fill whole cells. The game accepts any palette. The map editor recogni
 (`src/editor/surface.c`) and puts new ground together from cells with the same surroundings (`src/editor/ground.c`).
 Tested in the game: painted streets, a picture that mixes two cities, and a city whose ground was painted completely anew.
 
+The small map `sprites\maps\<id>.spr` in `main.pak`, shown when choosing a city and in the corner of the screen, is the whole
+ground picture with all objects, squeezed to 128 x 128 pixels and about 10 % darker. Its pixels are not run-length encoded.
+`src/editor/preview.c` creates it.
+
 ### Objects
 
 `isodaten\isodaten.idx` in `iso.pak` lists 2467 objects: u8, name (50 bytes), three flags for the sprites of other zoom

@@ -16,6 +16,7 @@
 #include "network.h"
 #include "new_level.h"
 #include "palette.h"
+#include "preview.h"
 #include "scene.h"
 
 /* What the ground tool can do. The last one copies. */
@@ -270,7 +271,11 @@ static void list_levels(void) {
 static bool save_level(void) {
     wchar_t text[80];
     if (!canvas.document) return true;
-    if (!document_save(&document, &assets, kit_dir)) {
+    Buffer preview;
+    if (!preview_encode(&scene, &document.map, &assets, &preview)) return false;
+    const bool saved = document_save(&document, &assets, kit_dir, &preview);
+    buffer_free(&preview);
+    if (!saved) {
         show_error();
         return false;
     }
@@ -915,6 +920,27 @@ static bool check_ground(const char* city) {
     return ok;
 }
 
+/* The small map must look like the original one. */
+static bool check_preview(const char* city) {
+    GroundSource source;
+    Pak archive;
+    Buffer original = {NULL, 0}, own = {NULL, 0};
+    char name[32];
+    snprintf(name, sizeof name, "sprites\\maps\\%s.spr", city);
+    if (!pak_open(&archive, game_dir, L"main.pak")) return false;
+    bool ok = pak_read_named(&archive, name, &original);
+    pak_close(&archive);
+    if (ok && (ok = source_open(&source, &assets, game_dir, city))) {
+        memcpy(scene.ground, source.pixels, GROUND_WIDTH * GROUND_HEIGHT * sizeof *scene.ground);
+        ok = preview_encode(&scene, &source.map, &assets, &own);
+        source_close(&source);
+    }
+    const double difference = ok ? preview_difference(&original, &own) : -1;
+    buffer_free(&original);
+    buffer_free(&own);
+    return difference >= 0 && difference < 20;
+}
+
 static bool check_city(const char* city) {
     wchar_t path[PATH_CAP];
     Buffer file, first = {NULL, 0}, second = {NULL, 0};
@@ -943,9 +969,10 @@ static bool check_city(const char* city) {
 }
 
 static int check_all_cities(void) {
-    if (!assets_open(&assets, game_dir)) return 1;
+    if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
     int failures = 0;
-    for (int i = 0; i < CITY_COUNT; i++) failures += !check_city(CITIES[i]) || !check_ground(CITIES[i]);
+    for (int i = 0; i < CITY_COUNT; i++)
+        failures += !check_city(CITIES[i]) || !check_ground(CITIES[i]) || !check_preview(CITIES[i]);
     assets_close(&assets);
     return failures;
 }

@@ -129,11 +129,11 @@ static bool read_own_file(const wchar_t* kit_dir, const wchar_t* id, const wchar
     return file_exists(path) && read_file(path, out);
 }
 
-/* Map and ground picture come from the level itself if it has them. Everything else, and what is missing, is copied from
-   the base city. */
+/* Map, small map and ground picture come from the level itself if it has them. Everything else, and what is missing, is
+   copied from the base city. */
 static bool add_level_assets(Payload* payload, const wchar_t* id, const char* base, const wchar_t* game_dir,
                              const wchar_t* kit_dir, Pak* main_pak, Pak* iso_pak, int width) {
-    enum { GROUND = 3, FROM_PAK = 4, ASSETS = 5 };
+    enum { PREVIEW = 1, GROUND = 3, FROM_PAK = 4, ASSETS = 5 };
     const struct {
         Pak* pak;
         const char* source;
@@ -149,6 +149,7 @@ static bool add_level_assets(Payload* payload, const wchar_t* id, const char* ba
     bool ok = true;
     for (int i = 0; ok && i < FROM_PAK; i++) {
         char source[REL_CAP];
+        if (i == PREVIEW && read_own_file(kit_dir, id, L"spr", &content[i])) continue;
         if (i == GROUND && read_own_file(kit_dir, id, L"tga", &content[i])) continue;
         snprintf(source, sizeof source, assets[i].source, base);
         ok = pak_read_named(assets[i].pak, source, &content[i]);

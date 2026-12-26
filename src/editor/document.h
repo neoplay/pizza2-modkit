@@ -1,5 +1,6 @@
 /* The level being edited: levels\<id>.txt with its map levels\<id>.iso and, optionally, a ground picture of its own,
-   levels\<id>.tga, with a list of its surfaces, levels\<id>.sfc. What is missing comes from the base city. */
+   levels\<id>.tga, with a list of its surfaces, levels\<id>.sfc. levels\<id>.spr is the small map. What is missing comes
+   from the base city. */
 #ifndef DOCUMENT_H
 #define DOCUMENT_H
 
@@ -39,7 +40,8 @@ bool document_create(const wchar_t* kit_dir, const wchar_t* game_dir, const char
 
 bool document_open(Document* document, Assets* assets, const wchar_t* kit_dir, const wchar_t* game_dir, const char* id,
                    uint32_t* ground);
-bool document_save(Document* document, const Assets* assets, const wchar_t* kit_dir);
+/* `preview` is the small map for the game. */
+bool document_save(Document* document, const Assets* assets, const wchar_t* kit_dir, const Buffer* preview);
 void document_close(Document* document);
 bool document_changed(const Document* document);
 

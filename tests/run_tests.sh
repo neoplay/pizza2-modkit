@@ -109,10 +109,10 @@ test_maps() {
     setup maps; new_game a
     run_wine "$KIT/Pizza2-Mapeditor.exe" "--check=Z:${DIR//\//\\}"; report $? "map editor reads and writes all cities"
     sed 's/"znb"/"z00"/' "$KIT/levels/znb.txt" >"$KIT/levels/z00.txt"
-    cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"
+    cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"; echo preview >"$KIT/levels/z00.spr"
     modkit --resolution=1920x1080 --install
     cmp -s "$DIR/Isokarten/z00.iso" "$DIR/Isokarten/Lon.iso" && cmp -s "$DIR/Isokarten/znb.iso" "$DIR/Isokarten/Ber.iso" &&
-        [ "$(cat "$DIR/Backgrounds/z00.tga")" = ground ]
+        [ "$(cat "$DIR/Backgrounds/z00.tga")" = ground ] && [ "$(cat "$DIR/sprites/maps/z00.spr")" = preview ]
     report $? "levels with a map and ground of their own"
 }
 
