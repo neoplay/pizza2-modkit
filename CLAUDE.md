@@ -8,6 +8,7 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 
 - `make`, `make package`: need `gcc-mingw-w64-i686`
 - `make test GAME_DIR=...`: needs Wine (`wine32:i386`) and an unmodified game folder; about 15 seconds
+- `python3 tools/citymap.py verify GAME_DIR`: reads and writes all maps of the game, also has `info` and `draw`
 - `make format`: clang-format; run before committing
 
 ## Rules

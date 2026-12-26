@@ -36,8 +36,8 @@ stay first and in order.
 The city is loaded by its `SHORT` value, not by file name, and needs these files with that id:
 `daten\names_<id>.txt`, `sprites\maps\<id>.spr`, `sprites\op_back.<id>.spr` (options page),
 `Backgrounds\<id>.tga` and `Isokarten\<id>.iso`. The original campaign also needs
-`pictures\pe_missionsbriefing_<id>.tga`. Most missing files crash the game. The map format (`.iso`) has not been
-decoded.
+`pictures\pe_missionsbriefing_<id>.tga`. Most missing files crash the game. The map format is described under
+"Map files".
 
 City music (`Mus_City_<id>_<n>.wav`) and passers-by speech (`speech\<id>\`) are looked up by id as well. The sound
 engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
@@ -115,6 +115,42 @@ The floor plan of a restaurant is drawn on top of one sprite with everything aro
 scrolling (`0x5439ab`). The paving repeats after (88, 44) and (88, -44) pixels, which `src/room.c` uses to continue it.
 To see medium and large restaurants, set the second number of `FILIALEN` in `daten\lon.ini` to 1 or 2 and start the
 London mission.
+
+## Map files
+
+`Isokarten\<id>.iso`, loaded by `sub_542080`; `tools/citymap.py` reads, writes and draws them. The ground (streets, water,
+shadows) is a finished picture of 4096x2048 pixels, `Backgrounds\<id>.tga`. The map file holds what stands on it and where
+people and cars move. All values are little endian, 32 bits unless noted, and -1 means none.
+
+- Header, 32 bytes: version 16, 0 = names follow object numbers, cell size (64x32 in cities, 16x8 in restaurants), size of
+  the visible area, columns, rows.
+- Start view x, y; four scroll limits (recalculated); 1, 1, 0, 0; 1; 1 = has a background; its name (30 bytes); 6 bytes that
+  do not matter.
+- Number of footpath nodes and car nodes, then the nodes, 38 bytes each: u8, number (i16), u8, u8, cell, x, y, eight links
+  (i16, index into the same list), u8. Footpaths link in both directions, car lanes only in driving direction. x and y are
+  the middle of the cell on the ground.
+- Cells row by row. `1, n` skips n empty cells. Other cells: 0, own index, i16 -1, *crossing* (0 or -1), 0, 0, 0, -1, four
+  bytes 0, then two object numbers (ground layer, used by unfurnished restaurants only; object), each followed by a
+  50-byte name if it is not -1.
+- A final 0.
+
+The cell in column c and row r is at `x = (rows - r + c) * width / 2`, `y = (r + c) * height / 2`. The ground picture starts at
+the first two scroll limits plus (256, 128). Sprites are centred on the cell. Those wider than a cell end three cell heights
+below y, the ground under a cell is one cell height below y.
+
+*Crossing* cells have no object. They lie on the zebra crossings, which was checked against the pictures of London, Rome
+and Berlin.
+
+A changed map was tested in the game as a custom level: removed and exchanged buildings and new objects appear, people and
+cars keep moving. Not tested: moving buildings that can be rented, changed path networks, maps of another size.
+
+### Objects
+
+`isodaten\isodaten.idx` in `iso.pak` lists 2467 objects: u8, name (50 bytes), three flags for the sprites of other zoom
+levels, number of animations, then for each four bytes, name (15 bytes) and file (50 bytes). The object number is the
+position in this list. Names tell the purpose: `H_` buildings with a function (`H_LEERPIZZ` empty restaurant, `H_LAGERLE` empty
+storehouse, `H_LIEFERANT` supplier, `H_STADTVER` city hall, which is the landmark of the city), `W_` homes, `B_` trees. The digit
+at the end is the direction.
 
 ## Widescreen
 
