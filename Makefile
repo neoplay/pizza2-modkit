@@ -7,6 +7,7 @@ LDLIBS  := -lole32 -lshell32 -lgdi32 -luuid
 
 BUILD   := build
 EXE     := $(BUILD)/PC2-ModKit.exe
+CRASHLOG := $(BUILD)/modkit_crashlog.dll
 PACKAGE := $(BUILD)/PC2-ModKit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
@@ -16,8 +17,16 @@ $(EXE): $(OBJECTS)
 $(BUILD)/%.o: src/%.c $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD)/app.o: src/app.rc src/app.manifest | $(BUILD)
-	$(WINDRES) -I src $< $@
+# Loaded by the patched game, embedded in the program. The version in its reports comes from git.
+VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+$(BUILD)/version: FORCE | $(BUILD)
+	@echo '$(VERSION)' | cmp -s - $@ || echo '$(VERSION)' > $@
+
+$(CRASHLOG): src/crashlog/crashlog.c $(BUILD)/version Makefile
+	$(CC) $(CFLAGS) -DMODKIT_VERSION='"$(VERSION)"' -shared -static -s -Wl,--no-insert-timestamp -o $@ $< $(LDLIBS)
+
+$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) | $(BUILD)
+	$(WINDRES) -I src -I $(BUILD) $< $@
 
 $(BUILD):
 	mkdir -p $@
@@ -32,9 +41,9 @@ test: $(EXE)
 	tests/run_tests.sh "$(GAME_DIR)"
 
 format:
-	clang-format -i src/*.c src/*.h
+	clang-format -i src/*.c src/*.h src/crashlog/*.c
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: package test format clean
+.PHONY: package test format clean FORCE

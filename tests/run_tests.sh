@@ -60,8 +60,10 @@ test_output() {
     modkit --resolution=1920x1080 --without=scaling --install
     [ ! -e "$DIR/ddraw.dll" ] && [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
     report $? "no widescreen without scaling"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag,crash_log --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 2 ]; report $? "everything off leaves executable and manifest"
+    modkit --resolution=1920x1080 --install; [ -e "$DIR/modkit_crashlog.dll" ]; report $? "crash logger is installed"
+    echo report >"$DIR/modkit-crash.txt"
     modkit --remove; report $? "remove succeeds"
     [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"
 }
@@ -108,4 +110,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 37 ]
+[ "$failed" = 0 ] && [ "$passed" = 38 ]

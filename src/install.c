@@ -15,6 +15,7 @@
 /* Names used by the first releases, still recognised for upgrades. */
 #define OLD_MANIFEST L"modkit-installiert.txt"
 #define OLD_BACKUP_SUFFIX L".vor-modkit"
+#define CRASH_REPORT L"modkit-crash.txt" /* written by the crash logger, src/crashlog */
 #define SCRIPT_RELEASE_EXE L"pizza2_mod.exe"
 
 typedef enum { ENTRY_FILE = 'N', ENTRY_FILE_WITH_BACKUP = 'B', ENTRY_DIRECTORY = 'D' } EntryKind;
@@ -196,6 +197,9 @@ bool remove_mod(const wchar_t* game_dir) {
     }
     int failures = remove_files(&manifest, game_dir, NULL);
     remove_empty_directories(&manifest, game_dir);
+    wchar_t report[PATH_CAP];
+    join(report, game_dir, CRASH_REPORT);
+    DeleteFileW(report);
     if (failures == 0) {
         for (int i = 0; i < manifest.count; i++) log_line(MSG_DIR_NOT_EMPTY, manifest.entries[i].path);
         manifest.count = 0;

@@ -407,6 +407,21 @@ static bool add_scaler(Payload* payload, const wchar_t* kit_dir) {
     return true;
 }
 
+/* The library is a resource of this program, see app.rc. */
+static bool add_crash_logger(Payload* payload) {
+    HRSRC resource = FindResourceW(NULL, MAKEINTRESOURCEW(2), (LPCWSTR)RT_RCDATA);
+    HGLOBAL loaded = resource ? LoadResource(NULL, resource) : NULL;
+    const void* data = loaded ? LockResource(loaded) : NULL;
+    if (!data) return false;
+    Buffer content = {NULL, SizeofResource(NULL, resource)};
+    content.data = malloc(content.size);
+    memcpy(content.data, data, content.size);
+    wchar_t path[REL_CAP];
+    format_path(path, REL_CAP, L"%hs", CRASH_LOG_LIBRARY);
+    add_file(payload, path, content);
+    return true;
+}
+
 bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit_dir, const Options* options) {
     wchar_t path[PATH_CAP];
     Buffer exe;
@@ -419,12 +434,13 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    if (!patch_executable(&exe, width, options->reverse_drag)) {
+    if (!patch_executable(&exe, width, options->reverse_drag, options->crash_log)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);
         return false;
     }
     add_file(payload, MOD_EXE, exe);
+    if (options->crash_log && !add_crash_logger(payload)) return false;
 
     if (!pak_open(&main_pak, game_dir, L"main.pak")) return false;
     bool ok = width == ORIGINAL_WIDTH || add_wide_pictures(payload, game_dir, &main_pak, width);

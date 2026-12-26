@@ -5,6 +5,7 @@
 #include "common.h"
 
 #define ORIGINAL_WIDTH 800
+#define CRASH_LOG_LIBRARY "modkit_crashlog.dll"
 #define ORIGINAL_VIEW_WIDTH 596 /* of the city or restaurant, the rest is covered by the panel on the right */
 #define FRAME_SPRITE "sprites\\BG001.spr"
 #define WIDE_FRAME_PATH L"sprites\\BGW01.spr"
@@ -13,7 +14,7 @@
 int picture_width(int screen_width, int screen_height);
 
 /* Patches the executable in memory. Returns false, without a usable result, for unknown versions. */
-bool patch_executable(Buffer* exe, int width, bool reverse_drag);
+bool patch_executable(Buffer* exe, int width, bool reverse_drag, bool crash_log);
 
 /* Builds a frame sprite of the given width from the original 800x600 one. */
 bool widen_frame_sprite(const Buffer* sprite, int width, Buffer* out);

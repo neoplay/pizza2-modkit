@@ -43,4 +43,6 @@ and sound, recorded through a PulseAudio null sink. Still open: longer play sess
 Known gaps: custom levels have no city music. In widescreen the city zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.
 
 Menus, the loading picture and videos keep their original format with black sides on purpose.
+For a crash report from a user see "Crash reports" in `docs/reverse-engineering.md`. Package after committing, so that the
+report names the commit instead of `-dirty`.
 A campaign of our own is not planned.

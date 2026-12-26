@@ -7,7 +7,15 @@
 #include "install.h"
 #include "messages.h"
 
-enum { FEATURE_TEXTS, FEATURE_LEVELS, FEATURE_WIDESCREEN, FEATURE_SCALING, FEATURE_REVERSE_DRAG, FEATURE_COUNT };
+enum {
+    FEATURE_TEXTS,
+    FEATURE_LEVELS,
+    FEATURE_WIDESCREEN,
+    FEATURE_SCALING,
+    FEATURE_REVERSE_DRAG,
+    FEATURE_CRASH_LOG,
+    FEATURE_COUNT
+};
 enum { ID_BROWSE = 10, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_FEATURE = 20 };
 
 #define SECTION L"modkit"
@@ -20,6 +28,7 @@ static const struct {
     {L"widescreen", L"breitbild", UI_WIDESCREEN},
     {L"scaling", L"skalierung", UI_SCALING},
     {L"reverse_drag", L"reverse_drag", UI_REVERSE_DRAG},
+    {L"crash_log", L"crash_log", UI_CRASH_LOG},
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
@@ -116,6 +125,7 @@ static bool install_from_window(void) {
     options.widescreen = feature_checked(FEATURE_WIDESCREEN);
     options.scaling = feature_checked(FEATURE_SCALING);
     options.reverse_drag = feature_checked(FEATURE_REVERSE_DRAG);
+    options.crash_log = feature_checked(FEATURE_CRASH_LOG);
     SetCursor(LoadCursor(NULL, IDC_WAIT));
     bool ok = install_mod(game_dir, kit_dir, &options);
     SetCursor(LoadCursor(NULL, IDC_ARROW));
@@ -209,13 +219,13 @@ static void create_controls(void) {
     update_dependencies();
 
     read_setting(L"resolution", L"aufloesung", L"auto", text, 40);
-    add_control(L"STATIC", UI_RESOLUTION, 0, 16, 216, 260, 20, 0);
-    resolution_edit = add_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, 284, 212, 142, 26, 0);
-    add_control(L"BUTTON", UI_PLAY, WS_TABSTOP | BS_DEFPUSHBUTTON, 16, 252, 170, 34, ID_PLAY);
-    add_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 196, 252, 170, 34, ID_INSTALL);
-    add_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 376, 252, 168, 34, ID_REMOVE);
+    add_control(L"STATIC", UI_RESOLUTION, 0, 16, 242, 260, 20, 0);
+    resolution_edit = add_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, 284, 238, 142, 26, 0);
+    add_control(L"BUTTON", UI_PLAY, WS_TABSTOP | BS_DEFPUSHBUTTON, 16, 278, 170, 34, ID_PLAY);
+    add_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 196, 278, 170, 34, ID_INSTALL);
+    add_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 376, 278, 168, 34, ID_REMOVE);
     log_edit =
-        add_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 300, 528, 140, 0);
+        add_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 326, 528, 140, 0);
 }
 
 static int run_window(HINSTANCE instance) {
@@ -236,7 +246,7 @@ static int run_window(HINSTANCE instance) {
     RegisterClassW(&class_info);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT area = {0, 0, scaled(560), scaled(456)};
+    RECT area = {0, 0, scaled(560), scaled(482)};
     AdjustWindowRect(&area, style, FALSE);
     window = CreateWindowExW(WS_EX_CONTROLPARENT, class_info.lpszClassName, UI_TITLE, style, CW_USEDEFAULT, CW_USEDEFAULT,
                              area.right - area.left, area.bottom - area.top, NULL, NULL, instance, NULL);
@@ -253,11 +263,11 @@ static int run_window(HINSTANCE instance) {
 }
 
 /* ---- command line, used by the tests ----
-   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag] [--force-widescreen]
+   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag,crash_log] [--force-widescreen]
    --install | --remove     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
     enum { NOTHING, INSTALL, REMOVE } action = NOTHING;
-    Options options = {true, true, true, true, true, 0, 0};
+    Options options = {true, true, true, true, true, true, 0, 0};
     const wchar_t* resolution = L"auto";
     bool force_widescreen = false, ok = false;
     for (int i = 1; i < count; i++) {
@@ -273,6 +283,7 @@ static int run_command_line(int count, wchar_t** arguments) {
             if (wcsstr(argument, L"widescreen")) options.widescreen = false;
             if (wcsstr(argument, L"scaling")) options.scaling = false;
             if (wcsstr(argument, L"reverse_drag")) options.reverse_drag = false;
+            if (wcsstr(argument, L"crash_log")) options.crash_log = false;
         } else if (wcscmp(argument, L"--force-widescreen") == 0) {
             force_widescreen = true;
         } else if (wcscmp(argument, L"--install") == 0) {

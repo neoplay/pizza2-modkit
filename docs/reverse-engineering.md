@@ -86,6 +86,16 @@ Derived from the order of the goal titles in `language.ldf`; spot-checked agains
 subtracted if `0x581230` is set. That flag belongs to the in-game option "Scrollrichtung umkehren" and is not
 saved. The patch swaps the branch at `0x425581`, so the option still toggles between both directions.
 
+## Crash reports
+
+`src/crashlog` is a library the patched executable loads from its new entry point. It appends a report to
+`modkit-crash.txt` in the game folder. Addresses without a module name are in `pizza2.exe` (image base `0x400000`),
+injected code starts at `0x55c500`. The game has no frame pointers, so the list of callers also contains old values.
+
+`sub_482e80(format, ...)` was the game's error log. It is empty in the release version, but still called in 99 places;
+the library fills it in and adds the last messages to the report. The game state is at `[0x580f08]`: `+0x290` page (4
+restaurant, 5 recipes), `+0x298 + page * 4` sub page, `+0x344` furniture in hand, `+0x2fc` current map, `+0x94` clock.
+
 ## Isometric maps
 
 City and restaurant interiors share one renderer (`this` is the map object). `+0x0c`/`+0x10` cell size, `+0x1c`/`+0x20`
