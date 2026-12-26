@@ -14,10 +14,11 @@
 
 #define MAX_TITLE 14 /* longer names are cut off in the HUD */
 
-/* With scaling: a window without borders over the whole screen. Without: the screen changes to the mode of the game. */
+/* The whole screen is a window without borders. Alt+Enter changes between both. devmode: the mouse can leave the window. */
 static const char DISPLAY_CONFIG[] =
-    "[ddraw]\r\nwidth=0\r\nheight=0\r\nfullscreen=%s\r\nwindowed=%s\r\nmaintas=true\r\nadjmouse=true\r\n"
-    "renderer=auto\r\nshader=\r\nnonexclusive=true\r\nsinglecpu=true\r\nsavesettings=0\r\n";
+    "[ddraw]\r\nwidth=%d\r\nheight=%d\r\nposX=%d\r\nposY=%d\r\nfullscreen=%s\r\nwindowed=true\r\nmaintas=true\r\n"
+    "adjmouse=true\r\nrenderer=auto\r\nshader=\r\nnonexclusive=true\r\nsinglecpu=true\r\nresizable=true\r\n"
+    "toggle_borderless=true\r\ndevmode=%s\r\nsavesettings=%d\r\n";
 
 /* Takes ownership of `content`. A file added twice replaces the earlier one. */
 static void add_file(Payload* payload, const wchar_t* path, Buffer content) {
@@ -348,8 +349,35 @@ static bool add_wide_pictures(Payload* payload, const wchar_t* game_dir, Pak* ma
     return ok;
 }
 
+enum { CENTERED = -32000 }; /* for cnc-ddraw */
+typedef struct {
+    int width, height, x, y;
+} WindowPlace;
+
+/* Where the player left the window, or in the middle of the screen, enlarged in steps of a half. */
+static WindowPlace window_place(const wchar_t* game_dir, const Options* options, int picture) {
+    enum { HEIGHT = 600, FRAME = 100 /* taskbar and title */ };
+    static const wchar_t section[] = L"ddraw";
+    wchar_t path[PATH_CAP], fullscreen[8];
+    format_path(path, PATH_CAP, L"%ls\\" DISPLAY_CONFIG_PATH, game_dir);
+    const WindowPlace left = {(int)GetPrivateProfileIntW(section, L"width", 0, path),
+                              (int)GetPrivateProfileIntW(section, L"height", 0, path),
+                              (int)GetPrivateProfileIntW(section, L"posX", CENTERED, path),
+                              (int)GetPrivateProfileIntW(section, L"posY", CENTERED, path)};
+    GetPrivateProfileStringW(section, L"fullscreen", L"true", fullscreen, 8, path);
+    if (_wcsicmp(fullscreen, L"false") == 0 && left.height >= HEIGHT / 2 &&
+        abs(left.height * picture / HEIGHT - left.width) <= left.width / 10) /* not from a picture of another shape */
+        return left;
+    int halves = 2;
+    while ((halves + 1) * HEIGHT / 2 <= options->screen_height - FRAME &&
+           (halves + 1) * picture / 2 <= options->screen_width)
+        halves++;
+    return (WindowPlace){halves * picture / 2, halves * HEIGHT / 2, CENTERED, CENTERED};
+}
+
 /* Always needed: the game asks for 16-bit colours, and crashes at start if Windows refuses that mode. */
-static bool add_display_library(Payload* payload, const wchar_t* kit_dir, bool scaling) {
+static bool add_display_library(Payload* payload, const wchar_t* game_dir, const wchar_t* kit_dir, const Options* options,
+                                int picture) {
     wchar_t path[PATH_CAP];
     Buffer library, config;
     format_path(path, PATH_CAP, L"%ls\\cnc-ddraw\\ddraw.dll", kit_dir);
@@ -358,12 +386,15 @@ static bool add_display_library(Payload* payload, const wchar_t* kit_dir, bool s
         return false;
     }
     add_file(payload, L"ddraw.dll", library);
-    const char* value = scaling ? "true" : "false";
-    char text[sizeof DISPLAY_CONFIG + 16];
-    config.size = (uint32_t)snprintf(text, sizeof text, DISPLAY_CONFIG, value, value);
+    WindowPlace place = {0, 0, CENTERED, CENTERED};
+    if (options->windowed) place = window_place(game_dir, options, picture);
+    char text[sizeof DISPLAY_CONFIG + 60];
+    config.size =
+        (uint32_t)snprintf(text, sizeof text, DISPLAY_CONFIG, place.width, place.height, place.x, place.y,
+                           options->windowed ? "false" : "true", options->windowed ? "true" : "false", options->windowed);
     config.data = malloc(config.size);
     memcpy(config.data, text, config.size);
-    add_file(payload, L"ddraw.ini", config);
+    add_file(payload, DISPLAY_CONFIG_PATH, config);
     return true;
 }
 
@@ -394,7 +425,8 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    const Patches patches = {width, options->crash_log, options->levels, options->smooth, options->speed_keys};
+    const Patches patches = {width,           options->crash_log,  options->levels,
+                             options->smooth, options->speed_keys, options->windowed};
     if (!patch_executable(&exe, &patches)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);
@@ -409,7 +441,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     if (ok && options->texts) ok = add_texts(payload, game_dir);
     if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak, width);
     pak_close(&main_pak);
-    ok = ok && add_display_library(payload, kit_dir, options->scaling);
+    ok = ok && add_display_library(payload, game_dir, kit_dir, options, width);
     if (ok) log_line(MSG_PICTURE, options->screen_width, options->screen_height, width);
     return ok;
 }

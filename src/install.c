@@ -140,6 +140,8 @@ static bool manifest_save(const Manifest* manifest, const wchar_t* game_dir) {
     return ok;
 }
 
+static bool is_display_config(const wchar_t* path) { return _wcsicmp(path, DISPLAY_CONFIG_PATH) == 0; }
+
 /* ---- removing ---- */
 
 /* Returns true once the entry needs no more attention, false if a file is locked. */
@@ -154,7 +156,7 @@ static bool remove_entry(const Entry* entry, const wchar_t* game_dir) {
             log_line(MSG_UNREADABLE, entry->path);
             return false;
         }
-        bool edited = hash_bytes(content.data, content.size) != entry->hash;
+        bool edited = hash_bytes(content.data, content.size) != entry->hash && !is_display_config(entry->path);
         buffer_free(&content);
         if (edited) {
             log_line(MSG_KEPT_ON_REMOVE, entry->path);
@@ -242,8 +244,7 @@ static bool create_parents(Manifest* manifest, const wchar_t* game_dir, const wc
 /* The first release was a set of scripts without a manifest. Its files must not be treated as the
    user's own, except where they differ from what those scripts wrote. */
 static bool from_script_release(const PayloadFile* file, uint64_t existing_hash) {
-    return existing_hash == file->hash || _wcsicmp(file->path, L"ddraw.ini") == 0 ||
-           _wcsicmp(file->path, WIDE_FRAME_PATH) == 0;
+    return existing_hash == file->hash || is_display_config(file->path) || _wcsicmp(file->path, WIDE_FRAME_PATH) == 0;
 }
 
 static void adopt_script_release(Manifest* manifest, const wchar_t* game_dir) {
@@ -294,7 +295,7 @@ static bool install_file(Manifest* manifest, const wchar_t* game_dir, const Payl
     }
 
     Entry* entry = manifest_find(manifest, file->path);
-    if (entry && exists && existing_hash != entry->hash && existing_hash != file->hash) {
+    if (entry && exists && existing_hash != entry->hash && existing_hash != file->hash && !is_display_config(file->path)) {
         log_line(MSG_KEPT_ON_INSTALL, file->path);
         return true;
     }

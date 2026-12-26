@@ -21,6 +21,7 @@ typedef struct {
     bool level_sounds; /* own levels sound like their base cities */
     bool smooth;       /* draws the city up to 60 times a second instead of 12 */
     bool speed_keys;
+    bool windowed; /* the mouse can leave the game */
 } Patches;
 
 /* Patches the executable in memory. Returns false, without a usable

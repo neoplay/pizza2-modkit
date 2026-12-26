@@ -408,6 +408,27 @@ static bool load_library_at_start(Patcher* p, const char* library) {
     return !p->failed;
 }
 
+/* In a window the right button can be released outside, and the game would drag on. When the mouse moves without the button
+   (message 200h) while the view is dragged, sub_475c10(message, wparam, lparam) gets the missing release (205h) instead. */
+static void notice_release_outside(Patcher* p) {
+    static const char entry[] = "\x8b\x44\x24\x04\x56"; /* mov eax, [esp+4]; push esi */
+    Code c = {{0}, 0};
+    emit(&c, entry, 4);
+    emit(&c, "\x3d\x00\x02\x00\x00", 5); /* cmp eax, 200h */
+    int other = emit_short_jump(&c, JNE);
+    emit(&c, "\xf6\x44\x24\x08\x02", 5); /* test byte [esp+8], MK_RBUTTON */
+    int held = emit_short_jump(&c, JNE);
+    emit(&c, "\x8b\x15\x08\x0f\x58\x00\x85\xd2", 8); /* mov edx, [game]; test edx, edx */
+    int no_game = emit_short_jump(&c, JE);
+    emit(&c, "\x83\xba\x98\x2d\x00\x00\x01", 7); /* cmp dword [edx+2d98h], 1 */
+    int not_dragged = emit_short_jump(&c, JNE);
+    emit(&c, "\x66\xb8\x05\x02", 4); /* mov ax, 205h */
+    land(&c, other), land(&c, held), land(&c, no_game), land(&c, not_dragged);
+    emit(&c, entry + 4, 1);
+    emit_branch(&c, p->cave, 0xe9, 0x475c15);
+    replace_code(p, 0x475c10, entry, 5, &c);
+}
+
 /* The city is drawn by a timer. Movement follows the time, so everything stays as fast as it was. */
 static void draw_more_often(Patcher* p) {
     enum { INTERVAL = 0x4218cf, SMOOTH_MS = 16 };
@@ -463,6 +484,7 @@ bool patch_executable(Buffer* exe, const Patches* patches) {
     if (patches->width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(patches->width - ORIGINAL_WIDTH))) return false;
     if (patches->level_sounds) use_sounds_of_base_city(&p);
     if (patches->smooth) draw_more_often(&p);
+    if (patches->windowed) notice_release_outside(&p);
     return !p.failed;
 }
 

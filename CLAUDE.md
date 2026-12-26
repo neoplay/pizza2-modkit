@@ -30,8 +30,8 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 - The file tests do not start the game. For patch changes also start it in Wine and look at screenshots.
 - Wine needs a clean environment (`env -i ...`, see `run_wine` in the tests); it crashed otherwise.
 - Without cnc-ddraw the game needs a screen that offers the exact mode, e.g. Xvfb at 1432x600 for 21:9.
-  Otherwise it crashes on start. That is why widescreen depends on scaling,
-  and why cnc-ddraw is always installed: Windows may refuse even the original mode (800x600 with 16-bit colours).
+  Otherwise it crashes on start. That is why cnc-ddraw is always installed: Windows may
+  refuse even the original mode (800x600 with 16-bit colours).
 - Test whether a page still works, not only how it looks: placing ingredients was broken in widescreen for a while and
   no screenshot showed it. Compare with the unmodified game. Ingredients need slow synthetic clicks (move, wait, hold).
 - Start the game with its full path. It derives its folder from `argv[0]`.

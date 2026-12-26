@@ -52,7 +52,7 @@
 #define MSG_LAUNCH_FAILED L"Spiel lässt sich nicht starten (Fehler %lu)."
 #define MSG_EDITOR_MISSING L"Pizza2-Mapeditor.exe lässt sich nicht starten. Liegt sie im selben Ordner wie das Mod-Kit?"
 #define MSG_LAUNCHED L"Spiel gestartet."
-#define MSG_BAD_RESOLUTION L"Auflösung bitte als \"auto\" oder z. B. \"3440x1440\" angeben."
+#define MSG_BAD_RESOLUTION L"Auflösung bitte wie 3440x1440 angeben."
 #define MSG_CLI_USAGE L"Nichts zu tun: --install oder --remove angeben."
 
 #define UI_TITLE L"Pizza2-Modkit"
@@ -61,22 +61,22 @@
 #define UI_BROWSE_TITLE L"Ordner mit pizza2.exe auswählen"
 #define UI_GROUP_PICTURE L"Bild"
 #define UI_GROUP_GAME L"Spiel"
-#define UI_SCALING L"Auf den Monitor vergrößern"
 #define UI_WIDESCREEN L"Breitbild"
+#define UI_WINDOWED L"Im Fenster spielen"
 #define UI_SMOOTH L"Flüssigere Stadt"
 #define UI_LEVELS L"Eigene Levels"
 #define UI_TEXTS L"Korrigierte Texte"
 #define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
 #define UI_CRASH_LOG L"Absturzprotokoll"
-#define TIP_SCALING                                                                                                        \
-    L"Zeigt das Spiel auf dem ganzen Monitor statt in 800x600. Ohne diese Option wechselt der Monitor in 800x600, wie im " \
-    L"Original. "                                                                                                          \
-    L"Voraussetzung für das Breitbild."
 #define TIP_WIDESCREEN                                                                                                       \
     L"Zeigt auf breiten Monitoren mehr von der Stadt und den Filialen, statt schwarzer Balken an den Seiten. "               \
     L"Rahmen, Hintergründe und Pausenbilder des Spiels wurden dafür verbreitert und ergänzt, sie entsprechen also nicht " \
     L"mehr "                                                                                                                 \
     L"ganz dem Original. Die Hauptmenüs bleiben unverändert."
+#define TIP_WINDOWED                                                                                                    \
+    L"Startet das Spiel in einem Fenster, das du verschieben und größer ziehen kannst. Größe und Position bleiben " \
+    L"erhalten. "                                                                                                       \
+    L"Alt+Eingabe wechselt im Spiel zwischen Fenster und Vollbild."
 #define TIP_SMOOTH                                                                                                        \
     L"Zeichnet die Stadt bis zu 60 Mal pro Sekunde, im Original sind es 12. Autos und Leute bleiben gleich schnell. Der " \
     L"Rechner hat etwas mehr zu tun."
@@ -89,11 +89,8 @@
     L"schneller. Jede Partie beginnt mit normalem Tempo."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
-#define TIP_RESOLUTION \
-    L"\"auto\" nimmt die Auflösung deines Monitors. Du kannst auch eine eintragen, zum Beispiel 3440x1440."
 #define TIP_INSTALL L"Bringt die gewählten Optionen und deine Levels ins Spiel. Nach jeder Änderung noch einmal nötig."
 #define TIP_REMOVE L"Entfernt alles, was das Mod-Kit angelegt hat. Spielstände und deine Levels bleiben erhalten."
-#define UI_RESOLUTION L"Auflösung"
 #define UI_PLAY L"Spielen"
 #define UI_EDITOR L"Mapeditor"
 #define TIP_EDITOR L"Öffnet den Pizza2-Mapeditor. Damit baust du eigene Levels und bearbeitest ihre Karten."

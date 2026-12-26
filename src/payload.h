@@ -9,8 +9,8 @@
 typedef struct {
     bool texts;
     bool levels;
-    bool widescreen; /* needs scaling: monitors do not offer the wide display modes */
-    bool scaling;
+    bool widescreen;
+    bool windowed; /* instead of the whole screen */
     bool crash_log;
     bool smooth;     /* more pictures per second */
     bool speed_keys; /* keys 1 to 4 change the speed of the game */
@@ -23,6 +23,9 @@ typedef struct {
     Buffer content;
     uint64_t hash;
 } PayloadFile;
+
+/* Settings of cnc-ddraw, which writes the place of the window into them. Never an edit of the user. */
+#define DISPLAY_CONFIG_PATH L"ddraw.ini"
 
 typedef struct {
     PayloadFile* files;

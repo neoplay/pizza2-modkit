@@ -256,7 +256,10 @@ small things such as fences and lamps often stand partly in others.
 ## Widescreen
 
 The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down
-to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
+to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor
+or to a window. The view never moves when the mouse touches an edge, so the mouse does not have to stay in the window.
+The right button released outside is not noticed, the game would drag on (state 1 at offset 0x2d98 of the game).
+`notice_release_outside` turns the next mouse move into the missing message.
 
 - Display mode: `0x56d604` (width), `0x56d608` (height), always 16-bit colours. `sub_467b30` sets it and creates the
   surfaces. Its errors are ignored: if Windows refuses the mode, the game crashes at `0x469c04` because there is no primary

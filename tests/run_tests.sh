@@ -57,10 +57,16 @@ test_output() {
     done
     after=$(fingerprint); modkit --resolution=5120x1440 --install
     [ "$(fingerprint)" = "$after" ]; report $? "installing twice changes nothing"
-    modkit --resolution=1920x1080 --without=scaling --install
-    [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
-    report $? "no widescreen without scaling"
-    [ -e "$DIR/ddraw.dll" ] && grep -q '^windowed=false' "$DIR/ddraw.ini"; report $? "without scaling the screen changes its mode"
+    modkit --resolution=1920x1080 --without=widescreen --windowed --install
+    [ -e "$DIR/daten/znb.ini" ] && golden exe-window pizza2_modkit.exe
+    report $? "original width without widescreen"
+    setting() { tr -d '\r' <"$DIR/ddraw.ini" | grep -qx "$1"; }
+    setting fullscreen=false && setting width=1200 && setting height=900; report $? "the window is enlarged to fit the screen"
+    sed -i 's/^width=.*/width=1000\r/; s/^height=.*/height=750\r/; s/^posX=.*/posX=70\r/' "$DIR/ddraw.ini" # as cnc-ddraw does
+    modkit --resolution=1920x1080 --without=widescreen --windowed --install
+    setting width=1000 && setting height=750 && setting posX=70; report $? "the window stays where the player left it"
+    modkit --resolution=1920x1080 --windowed --install; setting width=1596 && setting posX=-32000
+    report $? "a picture of another shape gets a new window"
     sounds() { cmp -s <(dd if="$DIR/pizza2_modkit.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null) \
         <(dd if="$GAME/pizza2.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null); }
     ! sounds && [ "$(tail -n 1 "$DIR/daten/znb.ini" | tr -d '\r')" = $'BESONDERHEIT\t100' ]
@@ -70,9 +76,10 @@ test_output() {
     report $? "without speed and smooth picture the game keeps its pace"
     modkit --resolution=1920x1080 --without=levels --install
     sounds && [ ! -e "$DIR/daten/znb.ini" ]; report $? "without levels the sounds stay as they are"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,crash_log,smooth,speed_keys --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,crash_log,smooth,speed_keys --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 4 ]; report $? "everything off leaves executable, manifest and cnc-ddraw"
-    modkit --resolution=1920x1080 --install; grep -q "^windowed=true" "$DIR/ddraw.ini"; report $? "scaling can be turned on again"
+    modkit --resolution=1920x1080 --install; setting fullscreen=true && setting width=0; report $? "the whole screen is used again"
+    echo posX=5 >>"$DIR/ddraw.ini"
     [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ]; report $? "crash logger and speed keys are installed"
     echo report >"$DIR/modkit-crash.txt"
     modkit --remove; report $? "remove succeeds"
@@ -139,4 +146,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 47 ]
+[ "$failed" = 0 ] && [ "$passed" = 49 ]
