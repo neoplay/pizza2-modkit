@@ -36,7 +36,7 @@ $(BUILD)/%.o: src/%.c $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 # Loaded by the patched game, embedded in the program. The version in its reports comes from git.
-VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
 $(BUILD)/version: FORCE | $(BUILD)
 	@echo '$(VERSION)' | cmp -s - $@ || echo '$(VERSION)' > $@
 

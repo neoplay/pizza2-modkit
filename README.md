@@ -44,7 +44,8 @@ says nothing. The mod-kit checks the program before it changes anything and tell
 
 ## Getting started
 
-1. Unpack the release into its own folder.
+1. Download `Pizza2-Modkit.zip` from the [releases](https://github.com/neoplay/pizza2-modkit/releases) and unpack it into
+   its own folder.
 2. Start `Pizza2-Modkit.exe`. If it does not find the game by itself, select the game folder.
 3. Choose your options and click **Spielen** ("Play").
 

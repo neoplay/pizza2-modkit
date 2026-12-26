@@ -1,0 +1,46 @@
+# Builds the package and publishes it. Started by a version tag, or by hand under "Actions" with a version.
+# The tests need a copy of the game and cannot run here: run them before.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example v0.1.0. It needs a section in CHANGELOG.md."
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version and get its notes
+        run: |
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$VERSION' is not like v0.1.0"; exit 1; }
+          awk -v heading="## $VERSION" '/^## /{found = ($0 == heading); next} found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section '## $VERSION'"; exit 1; }
+
+      - name: Install the compiler
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends gcc-mingw-w64-i686
+
+      - name: Build
+        run: |
+          git tag -f "$VERSION" # crash reports name it
+          make package
+          [ "$(cat build/version)" = "$VERSION" ]
+
+      - name: Publish
+        run: |
+          [[ $VERSION == v0.* ]] && early=--prerelease || early=
+          gh release create "$VERSION" build/Pizza2-Modkit.zip --target "$GITHUB_SHA" \
+            --title "Pizza2-Modkit ${VERSION#v}" --notes-file "$RUNNER_TEMP/notes.md" $early

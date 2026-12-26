@@ -1,0 +1,16 @@
+# Changelog
+
+## v0.1.0
+
+The first release. It needs the German version 1.004 of the game, as sold on GOG.com.
+
+- **Picture:** wide view of the city and the restaurants on 16:9 and 21:9 monitors, on the whole screen or in a window,
+  and a smoother view of the city
+- **Game:** faster with the keys 1 to 4, corrected texts, own levels, a report when the game crashes
+- **Map editor:** build and change your own cities, starting from an original one or from scratch
+- **One button:** *Spielen* installs what is needed and starts the game, *Mod entfernen* removes everything again
+
+Unpack `Pizza2-Modkit.zip` into its own folder and start `Pizza2-Modkit.exe`.
+
+This is an early version. Longer play sessions have not been tested much yet. If the game crashes, please keep
+`modkit-crash.txt` from the game folder for the report.

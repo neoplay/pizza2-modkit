@@ -11,6 +11,11 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 - `python3 tools/citymap.py verify GAME_DIR`: reads and writes all maps of the game, also has `info` and `draw`
 - `make format`: clang-format; run before committing
 
+## Releases
+
+Run the tests, add a section `## vX.Y.Z` to `CHANGELOG.md`, push it, then push a tag of that name.
+`.github/workflows/release.yml` builds the package and publishes it; versions below 1.0 are marked as early ones.
+
 ## Rules
 
 - Never commit game files or anything extracted from them. Everything is generated from the user's copy.
