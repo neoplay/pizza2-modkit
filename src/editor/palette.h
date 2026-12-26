@@ -7,7 +7,7 @@
 typedef struct {
     Assets* assets;
     HWND group, subgroup, search, list; /* two combo boxes, edit, owner-drawn list box */
-    HFONT font;
+    HFONT font, small_font;
     int item_height;
 } Palette;
 
@@ -20,8 +20,5 @@ void palette_subgroup_chosen(Palette* palette);
 int palette_selected(const Palette* palette); /* object or NO_OBJECT */
 void palette_select(Palette* palette, int object);
 void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item);
-
-/* Name of an object for the user, without file extension. */
-void object_title(const Assets* assets, int object, wchar_t* out, size_t capacity);
 
 #endif

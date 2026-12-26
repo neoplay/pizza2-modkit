@@ -8,12 +8,7 @@
 #include "canvas.h"
 #include "categories.h"
 #include "composites.h"
-
-void object_title(const Assets* assets, int object, wchar_t* out, size_t capacity) {
-    format_path(out, capacity, L"%hs", object < 0 ? "" : assets->objects.names[object]);
-    wchar_t* dot = wcsrchr(out, '.');
-    if (dot) *dot = 0;
-}
+#include "names.h"
 
 static bool offered(const Palette* palette, int object) {
     return assets_placeable(palette->assets, object) && !composite_is_part(object);
@@ -58,6 +53,10 @@ void palette_subgroup_chosen(Palette* palette) {
 void palette_create(Palette* palette, HWND parent, HFONT font, int dpi, int first_id) {
     const DWORD style = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
     palette->font = font;
+    LOGFONTW small;
+    GetObjectW(font, sizeof small, &small);
+    small.lfHeight = small.lfHeight * 5 / 6;
+    palette->small_font = CreateFontIndirectW(&small);
     palette->item_height = MulDiv(56, dpi, 96);
     palette->group = CreateWindowExW(0, L"COMBOBOX", L"", style | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 10, 300, parent,
                                      (HMENU)(INT_PTR)first_id, NULL, NULL);
@@ -90,31 +89,19 @@ void palette_find(Palette* palette, const wchar_t* search) {
     palette_refill(palette);
 }
 
-static bool matches(const char* name, const char* search) {
-    char upper[NAME_SIZE];
-    strcpy(upper, name);
-    _strupr(upper);
-    if (*search && search[1] == '_') return strncmp(upper, search, strlen(search)) == 0; /* such as "H_" */
-    return strstr(upper, search) != NULL;
-}
-
 void palette_refill(Palette* palette) {
     wchar_t text[NAME_SIZE];
-    char search[NAME_SIZE * 3];
     int group = (int)SendMessageW(palette->group, CB_GETCURSEL, 0, 0);
     const LRESULT item = SendMessageW(palette->subgroup, CB_GETCURSEL, 0, 0);
     int subgroup = (int)SendMessageW(palette->subgroup, CB_GETITEMDATA, (WPARAM)item, 0);
     GetWindowTextW(palette->search, text, NAME_SIZE);
-    snprintf(search, sizeof search, "%ls", text);
-    _strupr(search);
-    if (*search) group = GROUP_ALL, subgroup = -1; /* nobody remembers which group something is in */
+    if (*text) group = GROUP_ALL, subgroup = -1; /* nobody remembers which group something is in */
     SendMessageW(palette->list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(palette->list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < palette->assets->objects.count; i++) {
-        const char* name = palette->assets->objects.names[i];
         const bool wanted = offered(palette, i) && (group == GROUP_ALL || (int)group_of(palette->assets, i) == group) &&
                             (subgroup < 0 || subgroup_of(palette->assets, i) == subgroup);
-        if (wanted && matches(name, search)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
+        if (wanted && object_matches(palette->assets, i, text)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
     }
     SendMessageW(palette->list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(palette->list, NULL, TRUE);
@@ -152,13 +139,25 @@ void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
         DeleteDC(source);
         DeleteObject(bitmap);
     }
-    wchar_t title[NAME_SIZE];
+    /* the name in one or two lines, below it smaller the system name */
+    wchar_t title[NAME_SIZE], name[NAME_SIZE];
     object_title(palette->assets, object, title, NAME_SIZE);
-    RECT text = item->rcItem;
+    object_system_name(palette->assets, object, name, NAME_SIZE);
+    RECT text = item->rcItem, title_size, name_size;
     text.left += box * 7 / 5 + 10;
+    title_size = name_size = text;
     SetBkMode(item->hDC, TRANSPARENT);
+    HGDIOBJ old_font = SelectObject(item->hDC, palette->small_font);
+    DrawTextW(item->hDC, name, -1, &name_size, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+    SelectObject(item->hDC, palette->font);
+    DrawTextW(item->hDC, title, -1, &title_size, DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
+    const int title_height = title_size.bottom - title_size.top, name_height = name_size.bottom - name_size.top;
+    text.top += max(0, (item->rcItem.bottom - item->rcItem.top - title_height - name_height) / 2);
     SetTextColor(item->hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
-    HGDIOBJ old_font = SelectObject(item->hDC, palette->font);
-    DrawTextW(item->hDC, title, -1, &text, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    DrawTextW(item->hDC, title, -1, &text, DT_WORDBREAK | DT_NOPREFIX);
+    text.top += title_height;
+    SelectObject(item->hDC, palette->small_font);
+    if (!selected) SetTextColor(item->hDC, RGB(100, 100, 100));
+    DrawTextW(item->hDC, name, -1, &text, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     SelectObject(item->hDC, old_font);
 }

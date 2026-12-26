@@ -121,6 +121,218 @@
 #define ED_MENU_ZOOM_IN L"&Vergrößern\t+"
 #define ED_MENU_ZOOM_OUT L"Ver&kleinern\t-"
 
+/* Names of objects by the beginning of their system names. */
+#define ED_OBJECT_TITLES(X)                                    \
+    X("H_LEERPIZZ_A", L"Leere Filiale, klein")                 \
+    X("H_LAGERLE_A", L"Leeres Lager, klein")                   \
+    X("H_LEERPIZZ_B", L"Leere Filiale, mittel")                \
+    X("H_LAGERLE_B", L"Leeres Lager, mittel")                  \
+    X("H_LEERPIZZ_C", L"Leere Filiale, groß")                  \
+    X("H_LAGERLE_C", L"Leeres Lager, groß")                    \
+    X("H_LIEFERANT_A", L"Lieferant A")                         \
+    X("H_LIEFERANT_B", L"Lieferant B")                         \
+    X("H_LIEFERANT_C", L"Lieferant C")                         \
+    X("H_LIEFERANT_D", L"Lieferant D")                         \
+    X("H_LIEFERANT_E", L"Lieferant E")                         \
+    X("H_BAHNHOF", L"Bahnhof")                                 \
+    X("H_BANK", L"Bank")                                       \
+    X("H_BUERO", L"Bürohaus")                                  \
+    X("H_DOCKA", L"Hafengebäude, Kontor")                      \
+    X("H_DOCKB", L"Hafengebäude, Halle")                       \
+    X("H_KRAN", L"Hafenkran")                                  \
+    X("H_FABRIK", L"Fabrik")                                   \
+    X("H_KNAST", L"Gefängnis")                                 \
+    X("H_HOTEL", L"Hotel")                                     \
+    X("H_KAUFHAUS", L"Kaufhaus")                               \
+    X("H_KINO", L"Kino")                                       \
+    X("H_KIRCHE", L"Kirche")                                   \
+    X("H_KNEIPE", L"Kneipe")                                   \
+    X("H_OPER", L"Oper")                                       \
+    X("H_PAVILLON", L"Parkpavillon")                           \
+    X("H_POLIZEI", L"Polizeirevier")                           \
+    X("H_POLIZEIARM", L"Polizeirevier, ärmlich")               \
+    X("H_SCHULE", L"Schule")                                   \
+    X("H_STADION", L"Stadion")                                 \
+    X("H_STADTVER", L"Rathaus")                                \
+    X("H_UBAHN", L"U-Bahn-Station")                            \
+    X("H_UBAHN0A", L"U-Bahn-Station, Dach")                    \
+    X("H_UBAHN3A", L"U-Bahn-Station, Dach")                    \
+    X("H_UNI", L"Universität")                                 \
+    X("W_BUER_GER", L"Bürgerhaus Deutschland")                 \
+    X("W_BUERE_GER", L"Bürgerhaus Deutschland, Ecke")          \
+    X("W_BUERF_GER", L"Bürgerhaus Deutschland, Reihenende")    \
+    X("W_BUER_FRA", L"Bürgerhaus Frankreich")                  \
+    X("W_BUERE_FRA", L"Bürgerhaus Frankreich, Ecke")           \
+    X("W_BUERF_FRA", L"Bürgerhaus Frankreich, Reihenende")     \
+    X("W_BUER_ITA", L"Bürgerhaus Italien")                     \
+    X("W_BUERE_ITA", L"Bürgerhaus Italien, Ecke")              \
+    X("W_BUERF_ITA", L"Bürgerhaus Italien, Reihenende")        \
+    X("W_BUER_NOB", L"Bürgerhaus gehoben")                     \
+    X("W_BUERE_NOB", L"Bürgerhaus gehoben, Ecke")              \
+    X("W_BUERF_NOB", L"Bürgerhaus gehoben, Reihenende")        \
+    X("W_BUER_USA", L"Bürgerhaus USA")                         \
+    X("W_BUERE_USA", L"Bürgerhaus USA, Ecke")                  \
+    X("W_BUERF_USA", L"Bürgerhaus USA, Reihenende")            \
+    X("W_ALT_A", L"Altbau A")                                  \
+    X("W_ALT_B", L"Altbau B")                                  \
+    X("W_ALT_C", L"Altbau C")                                  \
+    X("W_ALT_D", L"Altbau D")                                  \
+    X("W_ALT_E", L"Altbau E")                                  \
+    X("W_FERNOST_A", L"Haus Fernost A")                        \
+    X("W_FERNOST_B", L"Haus Fernost B")                        \
+    X("W_FERNOST_C", L"Haus Fernost C")                        \
+    X("W_HOCH_A", L"Hochhaus A")                               \
+    X("W_HOCH_B", L"Hochhaus B")                               \
+    X("W_HOCH_C", L"Hochhaus C")                               \
+    X("W_HOCH_D", L"Hochhaus D")                               \
+    X("W_KLASS_A", L"Backsteinhaus A")                         \
+    X("W_KLASS_B", L"Backsteinhaus B")                         \
+    X("W_KLASS_C", L"Backsteinhaus C")                         \
+    X("W_KLASS_D", L"Backsteinhaus D")                         \
+    X("W_MODERN_A", L"Modernes Haus A")                        \
+    X("W_MODERN_B", L"Modernes Haus B")                        \
+    X("W_MODERN_C", L"Modernes Haus C")                        \
+    X("W_MODERN_D", L"Modernes Haus D")                        \
+    X("B_ALLEE_A", L"Alleebaum A")                             \
+    X("B_ALLEE_B", L"Alleebaum B")                             \
+    X("B_ALLEE_C", L"Alleebaum C")                             \
+    X("B_ALLEE_D", L"Alleebaum D")                             \
+    X("B_ALLEE_E", L"Alleebaum E")                             \
+    X("B_BIRKE_A", L"Birke A")                                 \
+    X("B_BIRKE_B", L"Birke B")                                 \
+    X("B_BIRKE_C", L"Birke C")                                 \
+    X("B_BIRKE_D", L"Birke D")                                 \
+    X("B_BUSCH_A", L"Busch A")                                 \
+    X("B_BUSCH_B", L"Busch B")                                 \
+    X("B_BUSCH_WB_A", L"Brauner Busch A")                      \
+    X("B_BUSCH_WB_B", L"Brauner Busch B")                      \
+    X("B_BUSCH_WB_C", L"Brauner Busch C")                      \
+    X("B_BUSCH_WB_D", L"Brauner Busch D")                      \
+    X("B_LAUB_A", L"Laubbaum A")                               \
+    X("B_LAUB_B", L"Laubbaum B")                               \
+    X("B_LAUB_C", L"Laubbaum C")                               \
+    X("B_LAUB_KL_A", L"Kleiner Laubbaum A")                    \
+    X("B_LAUB_KL_B", L"Kleiner Laubbaum B")                    \
+    X("B_LAUB_KL_C", L"Kleiner Laubbaum C")                    \
+    X("B_LAUB_KL_D", L"Kleiner Laubbaum D")                    \
+    X("B_LAUB_KL_E", L"Kleiner Laubbaum E")                    \
+    X("B_PALME_A", L"Palme A")                                 \
+    X("B_PALME_B", L"Palme B")                                 \
+    X("B_PALME_C", L"Palme C")                                 \
+    X("B_PALME_D", L"Palme D")                                 \
+    X("B_TANNE_A", L"Tanne A")                                 \
+    X("B_TANNE_B", L"Tanne B")                                 \
+    X("B_TANNE_C", L"Tanne C")                                 \
+    X("B_TANNE_D", L"Tanne D")                                 \
+    X("B_TRWEID_A", L"Trauerweide A")                          \
+    X("B_TRWEID_B", L"Trauerweide B")                          \
+    X("B_TRWEID_C", L"Trauerweide C")                          \
+    X("BRUNNEN_A", L"Brunnen A")                               \
+    X("BRUNNEN_B", L"Brunnen B")                               \
+    X("BRUNNEN_C", L"Brunnen C")                               \
+    X("AMPEL01", L"Ampel 1")                                   \
+    X("AMPEL02", L"Ampel 2")                                   \
+    X("AMPEL03", L"Ampel 3")                                   \
+    X("AMPEL04", L"Ampel 4")                                   \
+    X("AMPEL05", L"Ampel 5")                                   \
+    X("AMPEL06", L"Ampel 6")                                   \
+    X("AMPEL07", L"Ampel 7")                                   \
+    X("AMPEL04L", L"Ampel 4, links")                           \
+    X("LATERNEGR00", L"Große Laterne 1")                       \
+    X("LATERNEGR01", L"Große Laterne 2")                       \
+    X("LATERNEGR02", L"Große Laterne 3")                       \
+    X("LATERNEKL03", L"Kleine Laterne 1")                      \
+    X("LATERNEKL04", L"Kleine Laterne 2")                      \
+    X("S_BERLIN", L"Brandenburger Tor")                        \
+    X("S_BIGBEN", L"Big Ben")                                  \
+    X("S_MADRID", L"Puerta de Alcalá")                         \
+    X("S_MOSKAU", L"Basilius-Kathedrale")                      \
+    X("S_NEWYORK", L"Chrysler Building")                       \
+    X("S_PARIS", L"Eiffelturm")                                \
+    X("S_RIO", L"Zuckerhut")                                   \
+    X("S_ROM", L"Kolosseum")                                   \
+    X("S_SYDNEY", L"Opernhaus Sydney")                         \
+    X("S_TOKIO", L"Tokyo Tower")                               \
+    X("S_BAUSTELLE_L", L"Schild Baustelle, links")             \
+    X("S_BAUSTELLE_R", L"Schild Baustelle, rechts")            \
+    X("S_BUSH_L", L"Schild Bushaltestelle, links")             \
+    X("S_BUSH_R", L"Schild Bushaltestelle, rechts")            \
+    X("S_EINBAHN_L", L"Schild Einbahnstraße, links")           \
+    X("S_EINBAHN_R", L"Schild Einbahnstraße, rechts")          \
+    X("S_ENDE30_L", L"Schild Ende Tempo 30, links")            \
+    X("S_ENDE30_R", L"Schild Ende Tempo 30, rechts")           \
+    X("S_FUSSGANG_L", L"Schild Fußgänger, links")              \
+    X("S_FUSSGANG_R", L"Schild Fußgänger, rechts")             \
+    X("S_PARKEN_L", L"Schild Parkplatz, links")                \
+    X("S_PARKEN_R", L"Schild Parkplatz, rechts")               \
+    X("S_PARKVERB_L", L"Schild Parkverbot, links")             \
+    X("S_PARKVERB_R", L"Schild Parkverbot, rechts")            \
+    X("S_RECHTSAB_L", L"Schild Rechts abbiegen, links")        \
+    X("S_RECHTSAB_R", L"Schild Rechts abbiegen, rechts")       \
+    X("S_VORFAHRTACHTEN_L", L"Schild Vorfahrt achten, links")  \
+    X("S_VORFAHRTACHTEN_R", L"Schild Vorfahrt achten, rechts") \
+    X("S_VORFAHRT_L", L"Schild Vorfahrt, links")               \
+    X("S_VORFAHRT_R", L"Schild Vorfahrt, rechts")              \
+    X("S_WEGWEISER_L", L"Wegweiser, links")                    \
+    X("S_WEGWEISER_R", L"Wegweiser, rechts")                   \
+    X("S_ZEBRA_L", L"Schild Zebrastreifen, links")             \
+    X("S_ZEBRA_R", L"Schild Zebrastreifen, rechts")            \
+    X("BAUZELT", L"Bauzelt")                                   \
+    X("BAU_ABSPERR01", L"Absperrung 1")                        \
+    X("BAU_ABSPERR02", L"Absperrung 2")                        \
+    X("BAU_LICHT", L"Warnleuchte")                             \
+    X("BAU_WARNMARK", L"Warnbake")                             \
+    X("BLINKI", L"Glitzern auf dem Wasser")                    \
+    X("BRIEFKASTEN1", L"Briefkasten, gelb")                    \
+    X("BRIEFKASTEN2", L"Briefkasten, blau")                    \
+    X("CONTAINER", L"Altglascontainer")                        \
+    X("FASS_A", L"Fass")                                       \
+    X("FASS_B", L"Fässer")                                     \
+    X("HYDRANT", L"Hydrant")                                   \
+    X("LITFASS", L"Litfaßsäule")                               \
+    X("MUELLEIMER", L"Mülleimer")                              \
+    X("MUELLSACK", L"Müllsack")                                \
+    X("MUELLTONNE", L"Mülltonne")                              \
+    X("PARKUHR", L"Parkuhr")                                   \
+    X("REIFENSTAPEL", L"Reifenstapel")                         \
+    X("SCHROTTAUTO", L"Schrottauto")                           \
+    X("SCHUTTCONTAINER", L"Schuttcontainer")                   \
+    X("STROMKASTEN", L"Stromkasten")                           \
+    X("TELE_DEU", L"Telefonzelle Deutschland")                 \
+    X("TELE_ENGL", L"Telefonzelle England")                    \
+    X("TELE_FRANZ", L"Telefonzelle Frankreich")                \
+    X("WERBETAFEL", L"Werbetafel")                             \
+    X("ZEITUNGSKASTEN", L"Zeitungskasten")                     \
+    X("BAUMGITTER", L"Baumgitter")                             \
+    X("KARUSSEL", L"Karussell")                                \
+    X("KLETTERHAUS", L"Kletterhaus")                           \
+    X("PARKBANK", L"Parkbank")                                 \
+    X("PAVILLION", L"Säulenpavillon")                          \
+    X("RUTSCHE", L"Rutsche")                                   \
+    X("SANDKASTEN", L"Sandkasten")                             \
+    X("SCHAUKEL", L"Schaukel")                                 \
+    X("PADDELBOOT", L"Paddelboot")                             \
+    X("STEG", L"Bootssteg")                                    \
+    X("MADONNA", L"Madonna")                                   \
+    X("RUINESAEULE", L"Säulenruine")                           \
+    X("RUINESOCKEL", L"Verfallene Statue")                     \
+    X("SIEGESSAEULE", L"Siegessäule")                          \
+    X("STATUELOEWE", L"Löwenstatue")                           \
+    X("STATUE_", L"Statue")                                    \
+    X("ZEUS", L"Zeusstatue")                                   \
+    X("RUINEMAUERECK", L"Mauerruine, Ecke")                    \
+    X("RUINEMAUER", L"Mauerruine")                             \
+    X("POLLERECK", L"Poller mit Kette, Ecke")                  \
+    X("POLLER", L"Poller mit Kette")                           \
+    X("ZAUN01", L"Lattenzaun")                                 \
+    X("ZAUN01ECK", L"Lattenzaun, Ecke")                        \
+    X("ZAUN02", L"Bretterzaun")                                \
+    X("ZAUN02ECK", L"Bretterzaun, Ecke")                       \
+    X("ZAUN03", L"Hecke")                                      \
+    X("ZAUN03ECK", L"Hecke, Ecke")                             \
+    X("KIOSK", L"Kiosk")                                       \
+    X("KMAUER", L"Kremlmauer")
+
 #define ED_SUB_ALL L"Alle"
 #define ED_SUB_COUNT L"%ls (%d)"
 #define ED_SUB_RESTAURANTS L"Leere Filialen"
@@ -320,6 +532,7 @@
 #define ED_STATUS_SIZE L"%d x %d Felder"
 #define ED_HINT_CROSSING L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen"
 #define ED_HINT_PLACE L"Klicken: %ls setzen   R: drehen   Esc: fertig"
+#define ED_STATUS_OBJECT L"%ls (%ls)"
 #define ED_STATUS_CELL L"Feld %d, %d   %ls"
 #define ED_STATUS_OVERLAP L"Überlappt mit %ls"
 #define ED_STATUS_OCCUPIED L"Hier ist schon etwas."

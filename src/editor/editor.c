@@ -15,6 +15,7 @@
 #include "check.h"
 #include "composites.h"
 #include "document.h"
+#include "names.h"
 #include "network.h"
 #include "new_level.h"
 #include "palette.h"
@@ -138,9 +139,12 @@ static void update_status(void) {
     const int cell = scene.other_ground ? -1 : canvas_cell_under_mouse(&canvas);
     if (cell >= 0) {
         const int object = document.map.tiles[cell].object;
+        wchar_t both[2 * NAME_SIZE + 4] = L"", system_name[NAME_SIZE];
         object_title(&assets, object, name, NAME_SIZE);
+        object_system_name(&assets, object, system_name, NAME_SIZE);
+        if (object != NO_OBJECT) format_path(both, 2 * NAME_SIZE + 4, ED_STATUS_OBJECT, name, system_name);
         format_path(text, 300, ED_STATUS_CELL, cell % document.map.columns, cell / document.map.columns,
-                    canvas.brush != NO_OBJECT && object != NO_OBJECT ? ED_STATUS_OCCUPIED : name);
+                    canvas.brush != NO_OBJECT && object != NO_OBJECT ? ED_STATUS_OCCUPIED : both);
         const int overlapped = canvas_overlapped_cell(&canvas);
         if (overlapped >= 0 && (canvas.brush == NO_OBJECT || object == NO_OBJECT)) {
             object_title(&assets, document.map.tiles[overlapped].object, name, NAME_SIZE);
@@ -520,7 +524,7 @@ static void layout(void) {
     GetWindowRect(status, &bar);
     const int height = client.bottom - (bar.bottom - bar.top), panel = scaled(PANEL_WIDTH), gap = scaled(6);
     const int x = client.right - panel + gap, width = panel - 2 * gap, row = scaled(26), map_height = width / 2;
-    const int parts[] = {client.right - scaled(420), client.right - scaled(120), -1};
+    const int parts[] = {client.right - scaled(520), client.right - scaled(120), -1};
     SendMessageW(status, SB_SETPARTS, 3, (LPARAM)parts);
     MoveWindow(canvas.window, 0, 0, client.right - panel, height, TRUE);
     MoveWindow(overview, x, gap, width, map_height, TRUE);
@@ -1132,6 +1136,21 @@ static bool check_composites(const Map* map) {
     return loose <= 1; /* the prison in Rio lacks a part */
 }
 
+static int count_matches(const wchar_t* search) {
+    int count = 0;
+    for (int i = 0; i < assets.objects.count; i++)
+        count += assets_placeable(&assets, i) && object_matches(&assets, i, search);
+    return count;
+}
+
+/* Everything on offer has a German name, and both names can be searched for. */
+static bool check_names(void) {
+    for (int i = 0; i < assets.objects.count; i++)
+        if (assets_placeable(&assets, i) && !object_has_title(&assets, i)) return false;
+    return count_matches(L"b\u00fcrohaus") == 4 && count_matches(L"H_BUERO") == 4 && count_matches(L"buero") == 4 &&
+           count_matches(L"ecke  ITALIEN") == 4 && count_matches(L"") == count_matches(L" ") && count_matches(L"ofen") == 0;
+}
+
 /* Everything on offer belongs somewhere, and no part of a group is empty. */
 static bool check_categories(void) {
     bool ok = true, *used = calloc((size_t)SUBGROUP_COUNT, sizeof *used);
@@ -1238,7 +1257,8 @@ static int check_all_cities(void) {
     if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
     palette.assets = &assets;
     UsualRange usual;
-    int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings() + !check_categories() + !check_palette();
+    int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings() + !check_categories() + !check_names() +
+                   !check_palette();
     /* the cities themselves show that every required kind is usual, and that suppliers are five */
     for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
     if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;

@@ -53,7 +53,8 @@ level with its undo history, `scene.c` the drawing, `canvas.c` the interaction,
 `surface.c`, `ground.c` and `ground_tool.c` the ground. `levels/<id>.sfc` lists the surfaces of an own ground picture.
 `preview.c` makes the small map, `levels/<id>.spr`. `composites.c` knows
 which objects form one building. `overlap.c` finds objects that stand in each other. `settings.c` reads and
-writes the values in `levels/<id>.txt`, `settings_dialog.c` is their window. `categories.c` sorts the objects for the list. `measures.c` finds out what is usual in the
+writes the values in `levels/<id>.txt`, `settings_dialog.c` is their window. `categories.c` sorts the objects for the list. `names.c` gives them German
+names and searches. `measures.c` finds out what is usual in the
 original cities, `report.c` shows it in the window of the extended check. A level's map and ground are
 `levels/<id>.iso` and `levels/<id>.tga` in the mod-kit folder. Maps are made from the user's game, so never commit them.
 A campaign of our own is not planned.
