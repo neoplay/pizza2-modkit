@@ -5,6 +5,7 @@
 #include "common.h"
 
 #define ORIGINAL_WIDTH 800
+#define ORIGINAL_VIEW_WIDTH 596 /* of the city or restaurant, the rest is covered by the panel on the right */
 #define FRAME_SPRITE "sprites\\BG001.spr"
 #define WIDE_FRAME_PATH L"sprites\\BGW01.spr"
 

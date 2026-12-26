@@ -49,7 +49,11 @@ test_output() {
             golden "recipe-$r" pictures/BGP02.tga; report $? "recipe page for $r"
             golden "statistics-$r" pictures/BGP03.tga; report $? "statistics page for $r"
             (cd "$DIR/sprites" && cat op_wide.*.spr >"$WORK/pause.spr"); DIR=$WORK golden "pause-$r" pause.spr
-            report $? "pause pictures for $r"; }
+            report $? "pause pictures for $r"
+            (cd "$DIR/isodaten/sprites" && cat filiale_*_back.spr >"$WORK/rooms.spr"); DIR=$WORK golden "rooms-$r" rooms.spr
+            report $? "restaurants for $r"
+            (cd "$DIR/pictures" && cat BUILDSITE_*.tga Pw_loading.tga >"$WORK/other.tga"); DIR=$WORK golden "other-$r" other.tga
+            report $? "loading picture and building sites for $r"; }
     done
     after=$(fingerprint); modkit --resolution=5120x1440 --install
     [ "$(fingerprint)" = "$after" ]; report $? "installing twice changes nothing"
@@ -79,7 +83,8 @@ test_user_files() {
     report $? "old manifest and backups are migrated"
     modkit --remove; [ "$(fingerprint)" = "$before" ]; report $? "migrated installation is removed completely"
     new_game d; before=$(fingerprint); modkit --resolution=1920x1080 --install # reduce to the files of the script release
-    rm "$DIR/modkit-installed.txt" "$DIR"/pictures/BGP0[23].tga "$DIR"/sprites/op_wide.*.spr; mv "$DIR/pizza2_modkit.exe" "$DIR/pizza2_mod.exe"
+    rm "$DIR/modkit-installed.txt" "$DIR"/sprites/op_wide.*.spr
+    rm -r "$DIR/isodaten" "$DIR"/pictures/{BGP0[23],Pw_loading,BUILDSITE_*}.tga; mv "$DIR/pizza2_modkit.exe" "$DIR/pizza2_mod.exe"
     modkit --resolution=3440x1440 --install; modkit --remove
     [ "$(fingerprint)" = "$before" ]; report $? "script release is adopted and removed completely"
 }
@@ -103,4 +108,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 31 ]
+[ "$failed" = 0 ] && [ "$passed" = 37 ]

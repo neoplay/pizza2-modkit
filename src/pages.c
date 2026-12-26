@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "patch.h"
+#include "tga.h"
 
 /* The original pictures are bottom-up TGA files with 8 bits per pixel and a palette, the wide ones use 24 bits. */
 #define TGA_HEADER 18
@@ -224,18 +225,9 @@ static bool widen_page(const Buffer* original, int width, TableRow table_row, Bu
     if (original->size < PIXELS + ORIGINAL_WIDTH * HEIGHT || memcmp(original->data, header, TGA_HEADER) != 0) return false;
     const Picture picture = {original->data + TGA_HEADER, original->data + PIXELS};
 
-    out->size = (uint32_t)(TGA_HEADER + width * HEIGHT * 3);
-    out->data = calloc(1, out->size);
-    if (!out->data) return false;
-    out->data[2] = 2; /* uncompressed true colour */
-    out->data[12] = (uint8_t)width;
-    out->data[13] = (uint8_t)(width >> 8);
-    out->data[14] = (uint8_t)HEIGHT;
-    out->data[15] = (uint8_t)(HEIGHT >> 8);
-    out->data[16] = 24;
-
+    if (!tga_create(width, HEIGHT, out)) return false;
     for (int y = 0; y < HEIGHT; y++) {
-        uint8_t* row = out->data + TGA_HEADER + (HEIGHT - 1 - y) * width * 3;
+        uint8_t* row = tga_row(out, y);
         if (y < BAR_TOP) {
             table_row(&picture, y, width, row);
             continue;
@@ -252,4 +244,29 @@ bool widen_recipe_page(const Buffer* original, int width, Buffer* out) {
 
 bool widen_statistics_page(const Buffer* original, int width, Buffer* out) {
     return widen_page(original, width, statistics_row, out);
+}
+
+bool centre_loading_picture(const Buffer* original, int width, Buffer* out) {
+    int original_width, height;
+    int16_t* pixels = tga_decode(original, &original_width, &height);
+    int16_t* wide = pixels ? malloc((size_t)width * (size_t)height * sizeof *wide) : NULL;
+    bool ok = wide && original_width <= width;
+    if (ok) {
+        uint8_t palette[PALETTE_SIZE];
+        memcpy(palette, tga_palette(original), sizeof palette);
+        int black = 0;
+        for (int i = 1; i < 256; i++)
+            if (palette[i * 3] + palette[i * 3 + 1] + palette[i * 3 + 2] <
+                palette[black * 3] + palette[black * 3 + 1] + palette[black * 3 + 2])
+                black = i;
+        memset(palette + black * 3, 0, 3); /* the darkest colour is not quite black */
+        for (int i = 0; i < width * height; i++) wide[i] = (int16_t)black;
+        for (int y = 0; y < height; y++)
+            memcpy(wide + y * width + (width - original_width) / 2, pixels + y * original_width,
+                   (size_t)original_width * sizeof *wide);
+        ok = tga_create_indexed(width, height, palette, wide, out);
+    }
+    free(wide);
+    free(pixels);
+    return ok;
 }

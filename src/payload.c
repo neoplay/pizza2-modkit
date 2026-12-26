@@ -9,6 +9,7 @@
 #include "pak.h"
 #include "patch.h"
 #include "pause.h"
+#include "room.h"
 
 #define CODEPAGE_GAME 1252
 #define MAX_TITLE 14 /* longer names are cut off in the HUD */
@@ -329,10 +330,59 @@ static bool add_wide_page(Payload* payload, Pak* main_pak, int width, const char
     return ok;
 }
 
-static bool add_wide_pictures(Payload* payload, Pak* main_pak, int width) {
-    bool ok = add_wide_frame(payload, main_pak, width) &&
-              add_wide_page(payload, main_pak, width, RECIPE_PAGE, WIDE_RECIPE_PAGE_PATH, widen_recipe_page) &&
-              add_wide_page(payload, main_pak, width, STATISTICS_PAGE, WIDE_STATISTICS_PAGE_PATH, widen_statistics_page);
+static bool widen_view_picture(const Buffer* original, int width, Buffer* out) {
+    return widen_building_site(original, width - ORIGINAL_WIDTH, out);
+}
+
+static bool add_wide_pages(Payload* payload, Pak* main_pak, int width) {
+    static const struct {
+        const char* source;
+        const wchar_t* target;
+        bool (*widen)(const Buffer*, int, Buffer*);
+    } pages[] = {
+        {RECIPE_PAGE, WIDE_RECIPE_PAGE_PATH, widen_recipe_page},
+        {STATISTICS_PAGE, WIDE_STATISTICS_PAGE_PATH, widen_statistics_page},
+        {LOADING_PICTURE, WIDE_LOADING_PICTURE_PATH, centre_loading_picture},
+        {"pictures\\Bauhintergrund_mittel.tga", L"pictures\\BUILDSITE_WIDE_MITTEL.tga", widen_view_picture},
+        {"pictures\\Bauhintergrund_gross.tga", L"pictures\\BUILDSITE_WIDE_GROSS.tga", widen_view_picture},
+    };
+    for (size_t i = 0; i < sizeof pages / sizeof *pages; i++)
+        if (!add_wide_page(payload, main_pak, width, pages[i].source, pages[i].target, pages[i].widen)) return false;
+    return true;
+}
+
+/* These keep their names. The original executable prefers the ones in the archive. */
+static bool add_wide_rooms(Payload* payload, const wchar_t* game_dir, int width) {
+    static const char* const sizes[] = {"klein", "mittel", "gross"};
+    static const char* const styles[] = {"edel", "einf", "mode", "roh", "rust"};
+    Pak iso_pak;
+    bool ok = pak_open(&iso_pak, game_dir, L"iso.pak");
+    if (!ok) return false;
+    for (size_t i = 0; ok && i < sizeof sizes / sizeof *sizes * (sizeof styles / sizeof *styles); i++) {
+        const size_t style_count = sizeof styles / sizeof *styles;
+        char name[REL_CAP];
+        wchar_t path[REL_CAP];
+        Buffer original, wide;
+        bool needed = false;
+        snprintf(name, sizeof name, "isodaten\\sprites\\filiale_%s_%s_back.spr", sizes[i / style_count],
+                 styles[i % style_count]);
+        ok = pak_read_named(&iso_pak, name, &original);
+        if (!ok) break;
+        ok = widen_room(&original, width - ORIGINAL_WIDTH + ORIGINAL_VIEW_WIDTH, &needed, &wide);
+        buffer_free(&original);
+        if (ok && needed) {
+            format_path(path, REL_CAP, L"%hs", name);
+            add_file(payload, path, wide);
+        }
+    }
+    pak_close(&iso_pak);
+    if (!ok) log_line(MSG_PAGE_FAILED);
+    return ok;
+}
+
+static bool add_wide_pictures(Payload* payload, const wchar_t* game_dir, Pak* main_pak, int width) {
+    bool ok = add_wide_frame(payload, main_pak, width) && add_wide_pages(payload, main_pak, width) &&
+              add_wide_rooms(payload, game_dir, width);
     for (size_t i = 0; ok && i < sizeof CITIES / sizeof *CITIES; i++) {
         wchar_t id[4];
         format_path(id, 4, L"%hs", CITIES[i]);
@@ -377,7 +427,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     add_file(payload, MOD_EXE, exe);
 
     if (!pak_open(&main_pak, game_dir, L"main.pak")) return false;
-    bool ok = width == ORIGINAL_WIDTH || add_wide_pictures(payload, &main_pak, width);
+    bool ok = width == ORIGINAL_WIDTH || add_wide_pictures(payload, game_dir, &main_pak, width);
     if (ok && options->texts) ok = add_texts(payload, game_dir);
     if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak, width);
     pak_close(&main_pak);

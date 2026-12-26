@@ -20,7 +20,20 @@
 #define NAME_LAST_STATISTICS 0x575de0u  /* ... SK_PERSONAL.spr */
 #define NAME_PAGE_BG002 0x5763c8u
 #define NAME_PAGE_BG003 0x576494u
-#define NAME_PAUSE_PICTURE 0x576334u /* OP_BACK.%s.spr */
+
+/* Names of pictures that get a wide version of their own, so the original executable is unaffected. */
+static const struct {
+    uint32_t address;
+    const char *original, *wide;
+} WIDE_NAMES[] = {
+    {NAME_FRAME, "BG001.spr", "BGW01.spr"},
+    {NAME_PAGE_BG002, "BG002.tga", "BGP02.tga"},
+    {NAME_PAGE_BG003, "BG003.tga", "BGP03.tga"},
+    {0x576334, "OP_BACK.%s.spr", "OP_WIDE.%s.spr"},
+    {0x56b7f8, "Pe_loading.tga", "Pw_loading.tga"},
+    {0x564f44, "BAUHINTERGRUND_MITTEL.tga", "BUILDSITE_WIDE_MITTEL.tga"},
+    {0x564f60, "BAUHINTERGRUND_GROSS.tga", "BUILDSITE_WIDE_GROSS.tga"},
+};
 
 /* Opcodes of the short jumps used below. */
 enum { JB = 0x72, JL = 0x7c, JE = 0x74, JNE = 0x75, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
@@ -307,6 +320,20 @@ static void centre_narrow_maps(Patcher* p) {
     replace_code(p, 0x543a21, "\x8b\x56\x2c\x8b\x46\x34", 6, &c);
 }
 
+/* The scroll limits of a restaurant follow from the size of its surroundings: edx = width, edi = horizontal offset
+   (49h or 4ah). src/room.c moves the offset by the columns added on each side; they must not count. */
+static void ignore_added_surroundings(Patcher* p) {
+    Code c = {{0}, 0};
+    static const char original[] = "\x8b\x44\x24\x10\x8b\x4c\x24\x14"; /* mov eax, [esp+10h]; mov ecx, [esp+14h] */
+    emit(&c, original, 8);
+    emit(&c, "\x83\xff\x49", 3); /* cmp edi, 49h */
+    int unchanged = emit_short_jump(&c, JGE);
+    emit(&c, "\x8d\x54\x3a\xb6", 4); /* lea edx, [edx+edi-4ah]; the game adds edi once more */
+    land(&c, unchanged);
+    emit_branch(&c, p->cave, 0xe9, 0x5439b3);
+    replace_code(p, 0x5439ab, original, 8, &c);
+}
+
 static bool widen_executable(Patcher* p, uint32_t extra) {
     static const struct {
         uint32_t address, value;
@@ -320,18 +347,15 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     };
     for (size_t i = 0; i < sizeof widths / sizeof *widths; i++)
         replace_u32(p, widths[i].address, widths[i].value, widths[i].value + extra);
+    replace_u32(p, 0x43f1fe, 800 * 600, (800 + extra) * 600); /* pixels of the screen copy that is turned grey */
     for (size_t i = 0; i < sizeof HUD_GADGETS / sizeof *HUD_GADGETS; i++)
         replace_u32(p, HUD_GADGETS[i].address, HUD_GADGETS[i].x, HUD_GADGETS[i].x + extra);
 
-    /* Use the wide pictures under their own names, so the original executable is unaffected. */
-    if (memcmp(at(p, NAME_FRAME), "BG001.spr", 10) != 0) return false;
-    memcpy(at(p, NAME_FRAME), "BGW01.spr", 9);
-    if (memcmp(at(p, NAME_PAGE_BG002), "BG002.tga", 10) != 0) return false;
-    memcpy(at(p, NAME_PAGE_BG002), "BGP02.tga", 9);
-    if (memcmp(at(p, NAME_PAGE_BG003), "BG003.tga", 10) != 0) return false;
-    memcpy(at(p, NAME_PAGE_BG003), "BGP03.tga", 9);
-    if (memcmp(at(p, NAME_PAUSE_PICTURE), "OP_BACK.%s.spr", 15) != 0) return false;
-    memcpy(at(p, NAME_PAUSE_PICTURE), "OP_WIDE", 7);
+    for (size_t i = 0; i < sizeof WIDE_NAMES / sizeof *WIDE_NAMES; i++) {
+        const size_t length = strlen(WIDE_NAMES[i].original);
+        if (memcmp(at(p, WIDE_NAMES[i].address), WIDE_NAMES[i].original, length + 1) != 0) return false;
+        memcpy(at(p, WIDE_NAMES[i].address), WIDE_NAMES[i].wide, length);
+    }
 
     hook_sprite_windows(p, extra);
     hook_picture_windows(p, extra);
@@ -339,6 +363,7 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     adjust_recipe_mouse(p, extra);
     allow_view_beyond_map(p);
     centre_narrow_maps(p);
+    ignore_added_surroundings(p);
     return !p->failed;
 }
 

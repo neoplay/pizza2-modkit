@@ -98,6 +98,11 @@ columns and rows, `+0x24`/`+0x28` view position, `+0x2c`..`+0x38` scroll limits,
 - Fully zoomed out, a picture of 1600 pixels or more still crashes in `sub_543d20`; the cause is not understood.
   At 21:9 this zoom level shows black on the right and a city name bar that is too short.
 
+The floor plan of a restaurant is drawn on top of one sprite with everything around it: `isodaten\sprites\filiale_<size>_<style>_back.spr`, named in the `.STY` file. Its offset (+11 and +13 in the header) places it, and its width limits
+scrolling (`0x5439ab`). The paving repeats after (88, 44) and (88, -44) pixels, which `src/room.c` uses to continue it.
+To see medium and large restaurants, set the second number of `FILIALEN` in `daten\lon.ini` to 1 or 2 and start the
+London mission.
+
 ## Widescreen
 
 The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down
@@ -112,6 +117,10 @@ to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
 - The minimap window is created at `0x42190e`.
 - The picture on the options page (`OP_BACK.<id>.spr`) is a gadget at x=0, created at `0x53b7e8`. In
   widescreen the name pattern at `0x576334` becomes `OP_WIDE.%s.spr`; the wide pictures come from `src/pause.c`.
+- Pictures drawn by `sub_4670f0` need a palette: it silently skips those with more than 16 bits. That applies to the
+  loading picture (`Pe_loading.tga`, drawn at x=0 over the last video frame) and the building sites of restaurants
+  (`BAUHINTERGRUND_*.tga`). Picture windows accept 24 bits.
+- `sub_43f190` turns a copy of the screen grey. The number of pixels, 800 * 600, is at `0x43f1fe`.
 - `RQ_MISSION.spr` is the info box for tutorial and mission messages. Its right edge is cut to fit the HUD
   frame, so it moves with the right-hand panels.
 

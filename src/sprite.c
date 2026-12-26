@@ -13,6 +13,8 @@ static void write_u16(uint8_t* p, int value) {
     p[1] = (uint8_t)(value >> 8);
 }
 
+void sprite_move(Buffer* sprite, int columns) { write_u16(sprite->data + 11, read_u16(sprite->data + 11) + columns); }
+
 /* Offset behind the run-length data, 0 if the sprite is damaged. */
 static uint32_t data_end(const Buffer* sprite) {
     if (sprite->size < HEADER) return 0;

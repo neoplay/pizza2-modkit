@@ -18,4 +18,7 @@ const uint8_t* sprite_palette(const Buffer* sprite);
 /* Builds a sprite with new pixels; everything else is taken from `original`. The height stays the same. */
 bool sprite_encode(const Buffer* original, const int16_t* pixels, int width, Buffer* out);
 
+/* Changes the horizontal offset at which the game draws the sprite. */
+void sprite_move(Buffer* sprite, int columns);
+
 #endif
