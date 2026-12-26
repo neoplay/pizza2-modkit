@@ -66,9 +66,19 @@
 #define UI_CRASH_LOG L"Bei einem Absturz ein Protokoll schreiben (modkit-crash.txt)"
 #define UI_RESOLUTION L"Auflösung (auto oder z. B. 3440x1440)"
 #define UI_PLAY L"Spielen"
-#define UI_INSTALL L"Nur installieren"
+#define UI_INSTALL L"Installieren"
+#define UI_UPDATE L"Aktualisieren"
 #define UI_REMOVE L"Mod entfernen"
 #define UI_REMOVE_CONFIRM L"Alle vom Mod-Kit angelegten Dateien entfernen?\nSpielstände bleiben erhalten."
+#define UI_NOT_CHOSEN L"Bitte zuerst den Ordner auswählen, in dem die pizza2.exe liegt."
+#define UI_NOT_FOUND L"In diesem Ordner liegt keine pizza2.exe."
+#define UI_INCOMPLETE L"Hier fehlen Dateien des Spiels (Resources\\main.pak oder iso.pak)."
+#define UI_OTHER_VERSION L"Diese pizza2.exe passt nicht. Das Mod-Kit braucht die deutsche Version 1.004 (GOG)."
+#define UI_NOT_INSTALLED L"Spiel gefunden (Version 1.004). Der Mod ist noch nicht installiert."
+#define UI_CURRENT L"Der Mod ist installiert und auf dem neuesten Stand."
+#define UI_OUTDATED L"Der Mod ist installiert. Es gibt Änderungen, bitte aktualisieren."
+#define UI_PLAY_OUTDATED \
+    L"Einstellungen, Levels oder das Mod-Kit haben sich seit der Installation geändert.\n\nVor dem Spielen aktualisieren?"
 #define UI_WELCOME L"Die originale pizza2.exe wird nie verändert."
 
 /* ---- map editor ---- */

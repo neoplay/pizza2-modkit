@@ -7,17 +7,25 @@ The mod-kit contains no game files. You need your own copy of the game, and ever
 that copy on your computer. The original executable and archives are never modified, and the mod can be
 removed again at any time.
 
-> **Status:** early development. So far tested in Wine only.
+> **Status:** early development.
+
+## Required version
+
+You need the **German version 1.004** of the game, as sold on GOG.com. The number is in the file
+`pizza connection ii.ver` in the game folder; Windows shows 1.0.0.1 for `pizza2.exe`, which says nothing.
+The mod-kit checks the program before it changes anything and tells you if another version does not fit.
 
 ## Usage
 
 1. Unpack the release into its own folder.
-2. Start `Pizza2-Modkit.exe` and select your game folder.
-3. Click **Spielen** ("Play").
+2. Start `Pizza2-Modkit.exe` and select your game folder. Everything else appears once the right game was found.
+3. Click **Installieren** ("Install"), then **Spielen** ("Play").
+
+After changing options or levels, **Aktualisieren** ("Update") brings them into the game.
 
 `Pizza2-Mapeditor.exe` in the same folder edits the maps of your own levels. Install them with the mod-kit afterwards.
 
-The user interface is in German, like the supported version of the game.
+The user interface is in German, like the game.
 
 ## Building
 

@@ -107,6 +107,14 @@ static bool manifest_load(Manifest* manifest, const wchar_t* game_dir) {
     return true;
 }
 
+bool is_mod_installed(const wchar_t* game_dir) {
+    wchar_t path[PATH_CAP];
+    join(path, game_dir, MANIFEST);
+    if (file_exists(path)) return true;
+    join(path, game_dir, OLD_MANIFEST);
+    return file_exists(path);
+}
+
 static bool manifest_save(const Manifest* manifest, const wchar_t* game_dir) {
     wchar_t path[PATH_CAP], old_path[PATH_CAP];
     join(path, game_dir, MANIFEST);

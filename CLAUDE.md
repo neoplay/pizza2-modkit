@@ -41,6 +41,8 @@ Seen working on a user's 21:9 monitor: installation, campaign start, the scaled 
 restaurants of all three sizes, saving, loading (also saves of the original in the mod and the other way round),
 and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
 
+`src/status.c` decides what the window of the mod-kit offers: nothing but the folder without a usable game. The game is the German version 1.004 from GOG.
+
 Known gaps: in widescreen the city zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.
 
 Menus, the loading picture and videos keep their original format with black sides on purpose.

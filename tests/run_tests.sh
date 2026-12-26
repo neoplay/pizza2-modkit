@@ -99,9 +99,15 @@ test_user_files() {
 
 test_bad_input() {
     setup input; new_game a; local before
+    status() { modkit --status; [ $? = "$1" ] && grep -q "$2" "$KIT/modkit-log.txt"; }
+    status 0 "noch nicht installiert" && modkit --resolution=1920x1080 --install && status 0 "ist installiert" &&
+        modkit --remove && status 0 "noch nicht installiert"; report $? "installed mod is recognised"
     printf XX | dd of="$DIR/pizza2.exe" bs=1 seek=$((0x3cdd3)) conv=notrunc 2>/dev/null; before=$(fingerprint)
     ! modkit --resolution=1920x1080 --install; report $? "unknown executable is rejected"
     [ "$(fingerprint)" = "$before" ]; report $? "rejecting changes nothing"
+    status 1 "passt nicht" && mv "$DIR/pizza2.exe" "$DIR/other.exe" && status 1 "keine pizza2.exe" &&
+        cp "$GAME/pizza2.exe" "$DIR/" && rm "$DIR/Resources/iso.pak" && status 1 "fehlen Dateien"
+    report $? "unusable game folders are recognised"
     new_game b
     sed 's/"znb"/"zzz"/' "$KIT/levels/znb.txt" >"$KIT/levels/zab.txt"; echo broken >"$KIT/levels/ber.txt"
     sed 's/"znb"/"zol"/; s/BASE/BASIS/' "$KIT/levels/znb.txt" >"$KIT/levels/zol.txt"
@@ -128,4 +134,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 42 ]
+[ "$failed" = 0 ] && [ "$passed" = 44 ]

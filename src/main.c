@@ -7,6 +7,7 @@
 #include "game_dir.h"
 #include "install.h"
 #include "messages.h"
+#include "status.h"
 
 enum {
     FEATURE_TEXTS,
@@ -17,7 +18,8 @@ enum {
     FEATURE_CRASH_LOG,
     FEATURE_COUNT
 };
-enum { ID_BROWSE = 10, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_FEATURE = 20 };
+enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_RESOLUTION, ID_FEATURE = 20 };
+enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 520 }; /* without and with a usable game */
 
 static const struct {
     const wchar_t *key, *old_key, *label;
@@ -31,7 +33,11 @@ static const struct {
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
-static HWND window, game_dir_edit, resolution_edit, log_edit, feature_box[FEATURE_COUNT];
+static HWND window, game_dir_edit, resolution_edit, log_edit, status_text, feature_box[FEATURE_COUNT];
+static HWND play_button, install_button, remove_button;
+static HWND game_controls[24]; /* only shown with a usable game */
+static int game_control_count;
+static GameStatus status;
 static HFONT font;
 static int dpi = 96;
 
@@ -109,26 +115,89 @@ static void update_dependencies(void) {
     EnableWindow(feature_box[FEATURE_WIDESCREEN], scaling);
 }
 
-static bool install_from_window(void) {
+/* False if the resolution makes no sense. */
+static bool read_options(Options* options) {
     wchar_t resolution[40];
+    GetWindowTextW(resolution_edit, resolution, 40);
+    options->texts = feature_checked(FEATURE_TEXTS);
+    options->levels = feature_checked(FEATURE_LEVELS);
+    options->widescreen = feature_checked(FEATURE_WIDESCREEN);
+    options->scaling = feature_checked(FEATURE_SCALING);
+    options->reverse_drag = feature_checked(FEATURE_REVERSE_DRAG);
+    options->crash_log = feature_checked(FEATURE_CRASH_LOG);
+    options->screen_width = options->screen_height = 0;
+    return parse_resolution(resolution, &options->screen_width, &options->screen_height);
+}
+
+/* What was installed, and where, is remembered to tell when it has to be done again. */
+static void describe_setup(wchar_t* out, size_t capacity) {
     Options options;
+    read_options(&options);
+    format_path(out, capacity, L"%016llx %ls", (unsigned long long)setup_fingerprint(kit_dir, &options), game_dir);
+}
+
+static bool is_outdated(void) {
+    wchar_t installed[PATH_CAP + 20], wanted[PATH_CAP + 20];
+    GetPrivateProfileStringW(SETTINGS_SECTION, L"installed", L"", installed, PATH_CAP + 20, config_path);
+    describe_setup(wanted, PATH_CAP + 20);
+    return wcscmp(installed, wanted) != 0;
+}
+
+static const wchar_t* status_message(GameStatus current) {
+    static const wchar_t* const texts[] = {
+        [GAME_NOT_CHOSEN] = UI_NOT_CHOSEN,       [GAME_NOT_FOUND] = UI_NOT_FOUND,    [GAME_INCOMPLETE] = UI_INCOMPLETE,
+        [GAME_OTHER_VERSION] = UI_OTHER_VERSION, [GAME_ORIGINAL] = UI_NOT_INSTALLED, [GAME_MODDED] = UI_CURRENT};
+    return texts[current];
+}
+
+/* Offers only what is possible: nothing without a usable game, removing and playing only with the mod. */
+static void update_state(void) {
+    GetWindowTextW(game_dir_edit, game_dir, PATH_CAP);
+    trim_path(game_dir);
+    status = game_status(game_dir);
+    const bool usable = status >= GAME_ORIGINAL, modded = status == GAME_MODDED;
+    SetWindowTextW(status_text, modded && is_outdated() ? UI_OUTDATED : status_message(status));
+    SetWindowTextW(install_button, modded ? UI_UPDATE : UI_INSTALL);
+    const HWND focus = GetFocus();
+    if ((focus == remove_button || focus == play_button) && !modded) SetFocus(install_button);
+    EnableWindow(remove_button, modded);
+    EnableWindow(play_button, modded);
+    for (int i = 0; i < game_control_count; i++) ShowWindow(game_controls[i], usable ? SW_SHOW : SW_HIDE);
+
+    RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(usable ? FULL_HEIGHT : SMALL_HEIGHT)}, now;
+    AdjustWindowRect(&area, (DWORD)GetWindowLongPtrW(window, GWL_STYLE), FALSE);
+    GetWindowRect(window, &now);
+    if (now.bottom - now.top != area.bottom - area.top)
+        SetWindowPos(window, NULL, 0, 0, area.right - area.left, area.bottom - area.top,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static bool install_from_window(void) {
+    Options options;
+    wchar_t setup[PATH_CAP + 20];
     save_settings();
     log_clear();
-    GetWindowTextW(resolution_edit, resolution, 40);
-    if (!parse_resolution(resolution, &options.screen_width, &options.screen_height)) {
+    if (!read_options(&options)) {
         log_line(MSG_BAD_RESOLUTION);
         return false;
     }
-    options.texts = feature_checked(FEATURE_TEXTS);
-    options.levels = feature_checked(FEATURE_LEVELS);
-    options.widescreen = feature_checked(FEATURE_WIDESCREEN);
-    options.scaling = feature_checked(FEATURE_SCALING);
-    options.reverse_drag = feature_checked(FEATURE_REVERSE_DRAG);
-    options.crash_log = feature_checked(FEATURE_CRASH_LOG);
     SetCursor(LoadCursor(NULL, IDC_WAIT));
-    bool ok = install_mod(game_dir, kit_dir, &options);
+    const bool ok = install_mod(game_dir, kit_dir, &options);
     SetCursor(LoadCursor(NULL, IDC_ARROW));
+    describe_setup(setup, PATH_CAP + 20);
+    WritePrivateProfileStringW(SETTINGS_SECTION, L"installed", ok ? setup : NULL, config_path);
     return ok;
+}
+
+static void play(void) {
+    if (is_outdated()) {
+        const int answer = MessageBoxW(window, UI_PLAY_OUTDATED, UI_TITLE, MB_YESNOCANCEL | MB_ICONQUESTION);
+        if (answer == IDCANCEL || (answer == IDYES && !install_from_window())) return;
+        if (answer == IDNO) log_clear();
+    } else {
+        log_clear();
+    }
+    if (launch_game()) log_line(MSG_LAUNCHED);
 }
 
 static void browse_for_game(void) {
@@ -144,13 +213,17 @@ static void browse_for_game(void) {
     CoTaskMemFree(selection);
 }
 
-static void on_command(int id) {
+static void on_command(int id, int code) {
     switch (id) {
+        case ID_GAME_DIR:
+        case ID_RESOLUTION:
+            if (code == EN_CHANGE && play_button) update_state();
+            return;
         case ID_BROWSE:
-            browse_for_game();
-            break;
+            browse_for_game(); /* changes the edit */
+            return;
         case ID_PLAY:
-            if (install_from_window() && launch_game()) log_line(MSG_LAUNCHED);
+            play();
             show_log();
             break;
         case ID_INSTALL:
@@ -167,14 +240,20 @@ static void on_command(int id) {
         case ID_FEATURE + FEATURE_SCALING:
             update_dependencies();
             break;
+        default:
+            if (id < ID_FEATURE || id >= ID_FEATURE + FEATURE_COUNT) return;
     }
+    update_state();
 }
 
 static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
         case WM_COMMAND:
-            on_command(LOWORD(wparam));
+            on_command(LOWORD(wparam), HIWORD(wparam));
             return 0;
+        case WM_ACTIVATE: /* levels may have been changed with the map editor */
+            if (LOWORD(wparam) != WA_INACTIVE && play_button) update_state();
+            break;
         case WM_CTLCOLORSTATIC:
             SetBkMode((HDC)wparam, TRANSPARENT);
             return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
@@ -198,30 +277,41 @@ static HWND add_control(const wchar_t* class_name, const wchar_t* text, DWORD st
     return control;
 }
 
+/* A control that makes no sense without a game. */
+static HWND add_game_control(const wchar_t* class_name, const wchar_t* text, DWORD style, int x, int y, int width,
+                             int height, int id) {
+    HWND control = add_control(class_name, text, style, x, y, width, height, id);
+    ShowWindow(control, SW_HIDE);
+    return game_controls[game_control_count++] = control;
+}
+
 static void create_controls(void) {
     wchar_t text[PATH_CAP];
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
-    if (!*game_dir) find_game(kit_dir, game_dir);
+    if (!contains_game(game_dir)) find_game(kit_dir, game_dir);
     add_control(L"STATIC", UI_GAME_DIR, 0, 16, 14, 400, 20, 0);
-    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 36, 410, 26, 0);
+    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 36, 410, 26, ID_GAME_DIR);
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
+    status_text = add_control(L"STATIC", L"", SS_NOPREFIX, 16, 74, 528, 20, 0);
 
     for (int i = 0; i < FEATURE_COUNT; i++) {
-        feature_box[i] = add_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX, 16, 76 + i * 26, 520, 22,
-                                     ID_FEATURE + i);
+        feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX, 16, 108 + i * 26, 520,
+                                          22, ID_FEATURE + i);
         read_setting(FEATURES[i].key, FEATURES[i].old_key, L"1", text, PATH_CAP);
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
     }
     update_dependencies();
 
     read_setting(L"resolution", L"aufloesung", L"auto", text, 40);
-    add_control(L"STATIC", UI_RESOLUTION, 0, 16, 242, 260, 20, 0);
-    resolution_edit = add_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, 284, 238, 142, 26, 0);
-    add_control(L"BUTTON", UI_PLAY, WS_TABSTOP | BS_DEFPUSHBUTTON, 16, 278, 170, 34, ID_PLAY);
-    add_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 196, 278, 170, 34, ID_INSTALL);
-    add_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 376, 278, 168, 34, ID_REMOVE);
+    add_game_control(L"STATIC", UI_RESOLUTION, 0, 16, 274, 260, 20, 0);
+    resolution_edit = add_game_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, 284, 270, 142, 26, ID_RESOLUTION);
+    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 310, 170, 34, ID_INSTALL);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 310, 170, 34, ID_REMOVE);
+    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 358, 528, 2, 0);
+    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 372, 528, 40, ID_PLAY);
     log_edit =
-        add_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 326, 528, 140, 0);
+        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 426, 528, 80, 0);
+    update_state();
 }
 
 static int run_window(HINSTANCE instance) {
@@ -242,7 +332,7 @@ static int run_window(HINSTANCE instance) {
     RegisterClassW(&class_info);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT area = {0, 0, scaled(560), scaled(482)};
+    RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(SMALL_HEIGHT)};
     AdjustWindowRect(&area, style, FALSE);
     window = CreateWindowExW(WS_EX_CONTROLPARENT, class_info.lpszClassName, UI_TITLE, style, CW_USEDEFAULT, CW_USEDEFAULT,
                              area.right - area.left, area.bottom - area.top, NULL, NULL, instance, NULL);
@@ -260,9 +350,9 @@ static int run_window(HINSTANCE instance) {
 
 /* ---- command line, used by the tests ----
    --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag,crash_log] [--force-widescreen]
-   --install | --remove     The log is written to modkit-log.txt next to the program. */
+   --install | --remove | --status     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
-    enum { NOTHING, INSTALL, REMOVE } action = NOTHING;
+    enum { NOTHING, INSTALL, REMOVE, STATUS } action = NOTHING;
     Options options = {true, true, true, true, true, true, 0, 0};
     const wchar_t* resolution = L"auto";
     bool force_widescreen = false, ok = false;
@@ -286,13 +376,19 @@ static int run_command_line(int count, wchar_t** arguments) {
             action = INSTALL;
         } else if (wcscmp(argument, L"--remove") == 0) {
             action = REMOVE;
+        } else if (wcscmp(argument, L"--status") == 0) {
+            action = STATUS;
         }
     }
     if (!options.scaling && !force_widescreen) options.widescreen = false;
 
-    if (action == NOTHING)
+    if (action == NOTHING) {
         log_line(MSG_CLI_USAGE);
-    else if (!parse_resolution(resolution, &options.screen_width, &options.screen_height))
+    } else if (action == STATUS) {
+        const GameStatus found = game_status(game_dir);
+        log_line(L"%ls", status_message(found));
+        ok = found >= GAME_ORIGINAL;
+    } else if (!parse_resolution(resolution, &options.screen_width, &options.screen_height))
         log_line(MSG_BAD_RESOLUTION);
     else
         ok = action == INSTALL ? install_mod(game_dir, kit_dir, &options) : remove_mod(game_dir);
