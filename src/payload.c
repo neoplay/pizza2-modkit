@@ -172,7 +172,7 @@ static bool add_level_assets(Payload* payload, const wchar_t* id, const char* ba
     } assets[ASSETS] = {
         {main_pak, "daten\\names_%s.txt", L"daten\\names_%ls.txt"},
         {main_pak, "sprites\\maps\\%s.spr", L"sprites\\maps\\%ls.spr"},
-        {main_pak, "pictures\\pe_missionsbriefing_%s.tga", L"pictures\\pe_missionsbriefing_%ls.tga"},
+        {main_pak, "sprites\\op_back.%s.spr", L"sprites\\op_back.%ls.spr"},
         {iso_pak, "backgrounds\\%s.tga", L"Backgrounds\\%ls.tga"},
         {NULL, NULL, L"Isokarten\\%ls.iso"},
     };

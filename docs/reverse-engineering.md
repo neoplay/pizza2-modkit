@@ -25,7 +25,7 @@ loaded. They have the same names as the files in `daten\`.
 `sub_402010` opens a resource. If the field `+0x1ab8` of the resource manager is set, it tries loose files
 first, otherwise the archives. The game clears it for both managers at `0x43cdd3` and `0x43cf18`; setting
 it to 1 enables loose files. Folders are chosen by file type, e.g. `daten\`, `sprites\`, `pictures\`,
-`Backgrounds\`. Whether `sound.pak` can be overridden the same way is unknown.
+`Backgrounds\`. This does not cover `sound.pak`, see below.
 
 ## Cities and levels
 
@@ -34,9 +34,14 @@ the archive, and drops duplicate ids. The position in the list selects sounds, s
 stay first and in order.
 
 The city is loaded by its `SHORT` value, not by file name, and needs these files with that id:
-`daten\names_<id>.txt`, `sprites\maps\<id>.spr`, `Backgrounds\<id>.tga`, `Isokarten\<id>.iso`, and
-`pictures\pe_missionsbriefing_<id>.tga` when used in the campaign. Missing files crash the game. City music
-is looked up as `Mus_City_<id>_<n>.wav`. The map format (`.iso`) has not been decoded.
+`daten\names_<id>.txt`, `sprites\maps\<id>.spr`, `sprites\op_back.<id>.spr` (options page),
+`Backgrounds\<id>.tga` and `Isokarten\<id>.iso`. The original campaign also needs
+`pictures\pe_missionsbriefing_<id>.tga`. Most missing files crash the game. The map format (`.iso`) has not been
+decoded.
+
+City music (`Mus_City_<id>_<n>.wav`) and passers-by speech (`speech\<id>\`) are looked up by id as well. The sound
+engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
+switch at `0x48b62c` cleared. Custom levels therefore have no city music; recordings confirm this.
 
 Goals, start money and opponents from the file only apply in the campaign; free play uses the setup screen.
 

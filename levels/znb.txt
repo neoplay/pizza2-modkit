@@ -33,8 +33,6 @@ STARTGELD		60000
 GEGNERANZAHL		2
 GEGNER_STARTHQ		1
 GEGNER_MAXHQ		4
-BRIEFING	"Die Clubs haben bis zum Morgen offen, die Küchen leider nicht. Erobern Sie das Berliner Nachtleben: Teens und Studenten haben Hunger, wenig Geld und einen lauten Musikgeschmack. Zwei Konkurrenten haben dieselbe Idee."
-DEBRIEFING	"Die Nacht gehört Ihnen. Vom Studentenwohnheim bis zur Tanzfläche isst man nur noch Ihre Pizza."
 FILIALEN	0	0	2	0
 FILIALEN	1	0	0	0
 FILIALEN	2	0	1	0

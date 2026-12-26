@@ -32,10 +32,13 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
   Otherwise it crashes on start. That is why widescreen depends on scaling.
 - Start the game with its full path. It derives its folder from `argv[0]`.
 
-## Not verified yet
+## Verification status
 
-Seen working on a user's 21:9 monitor: installation, campaign start, the scaled city view and loading the list of
-saved games. Tested in Wine only: restaurants (small ones), 16:9. Still open: medium and large restaurants, a full
-save and load cycle, sound.
-Known gaps: custom levels probably have no city music. In widescreen, in-game pages leave the left side black, and
-the city zoomed out completely has a black strip. Monitors wider than 24:9 get bars, see `MAX_WIDTH`.
+Seen working on a user's 21:9 monitor: installation, campaign start, the scaled city view. Tested in Wine at 21:9:
+restaurants of all three sizes, saving, loading (also saves of the original in the mod and the other way round),
+and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
+
+Known gaps: custom levels have no city music. In widescreen, in-game pages leave the left side black, and the city
+zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.
+
+A campaign of our own is not planned.
