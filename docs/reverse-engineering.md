@@ -44,7 +44,14 @@ City music (`Mus_City_<id>_<n>.wav`) and passers-by speech (`speech\<id>\`) are 
 engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
 switch at `0x48b62c` cleared. Custom levels therefore have no city music; recordings confirm this.
 
-Goals, start money and opponents from the file only apply in the campaign; free play uses the setup screen.
+`sub_4184a0` reads the file into a structure of 0xc18 bytes, which is part of the city object at offset 4. `sub_421f50` starts
+a game. In the campaign (`0x581348` = 0) `sub_4190f0` copies population, difficulty, duration, headquarters levels and goals
+from there, while free play uses the setup screen. The number of opponents also counts in the campaign only.
+
+These count in both: `MIETEN`, `KAUFPREIS` and `KOMFORT` (factors, 50 is neutral; `sub_412e40`, `sub_413400`, `0x42c9ed`),
+`KLIMA` (`sub_419710`, blends the seasons), `VOLK` (share of each group, `sub_411a90`), `BESUCHER` (`sub_41a160`) and
+`GESCHMACK`. `GEDULT`, `EINKOMMEN` and `QUALITAET` are shown in the city information; no calculation with them was found.
+The same goes for the tolerance values (`RATTE` to `GRAFFITI`), which are not shown either.
 
 ### Campaign
 

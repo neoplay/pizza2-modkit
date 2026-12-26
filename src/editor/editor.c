@@ -19,6 +19,8 @@
 #include "palette.h"
 #include "preview.h"
 #include "report.h"
+#include "settings.h"
+#include "settings_dialog.h"
 #include "scene.h"
 
 /* What the ground tool can do. The last one copies. */
@@ -50,6 +52,7 @@ enum { TIMER_CHECK = 1, CHECK_DELAY = 300 /* ms after the last change */ };
 enum {
     CMD_NEW = 100,
     CMD_SAVE,
+    CMD_SETTINGS,
     CMD_MODKIT,
     CMD_QUIT,
     CMD_UNDO,
@@ -434,6 +437,12 @@ static void open_level(const char* id) {
     if (!canvas.document) show_error();
 }
 
+static void edit_settings(void) {
+    if (!canvas.document || !settings_dialog(window, font, dpi, kit_dir, game_dir, &document)) return;
+    update_title();
+    list_levels(); /* the name may be another one */
+}
+
 static void new_level(void) {
     char id[4];
     bool empty = false;
@@ -446,6 +455,7 @@ static void new_level(void) {
     save_level();              /* from now on the level has a map of its own */
     if (empty) open_level(id); /* nothing to take back */
     list_levels();
+    edit_settings(); /* starts with those of the base city */
 }
 
 static void start_modkit(void) {
@@ -635,6 +645,9 @@ static void on_command(int id, int code) {
         case CMD_NEW:
             new_level();
             break;
+        case CMD_SETTINGS:
+            edit_settings();
+            break;
         case CMD_SAVE:
             save_and_warn();
             break;
@@ -759,6 +772,7 @@ static void create_menu(void) {
     HMENU file_menu = CreatePopupMenu(), edit_menu = CreatePopupMenu(), view_menu = CreatePopupMenu();
     AppendMenuW(file_menu, MF_STRING, CMD_NEW, ED_MENU_NEW);
     AppendMenuW(file_menu, MF_POPUP, (UINT_PTR)open_menu, ED_MENU_OPEN);
+    AppendMenuW(file_menu, MF_STRING, CMD_SETTINGS, ED_MENU_SETTINGS);
     AppendMenuW(file_menu, MF_STRING, CMD_SAVE, ED_MENU_SAVE);
     AppendMenuW(file_menu, MF_STRING, CMD_MODKIT, ED_MENU_MODKIT);
     AppendMenuW(file_menu, MF_SEPARATOR, 0, NULL);
@@ -847,6 +861,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_F4, CMD_TOOL + TOOL_CROSSINGS},
                            {FVIRTKEY, VK_F5, CMD_TOOL + TOOL_GROUND},
                            {FVIRTKEY, VK_F8, CMD_REPORT},
+                           {FVIRTKEY, VK_F9, CMD_SETTINGS},
                            {FCONTROL | FVIRTKEY, 'Z', CMD_UNDO},
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
@@ -862,7 +877,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_OEM_PLUS, CMD_ZOOM_IN},
                            {FVIRTKEY, VK_SUBTRACT, CMD_ZOOM_OUT},
                            {FVIRTKEY, VK_OEM_MINUS, CMD_ZOOM_OUT}};
-    return CreateAcceleratorTableW(keys, typing ? 9 : (int)(sizeof keys / sizeof *keys));
+    return CreateAcceleratorTableW(keys, typing ? 10 : (int)(sizeof keys / sizeof *keys));
 }
 
 static int run_window(HINSTANCE instance, int show) {
@@ -1110,6 +1125,40 @@ static bool check_composites(const Map* map) {
     return loose <= 1; /* the prison in Rio lacks a part */
 }
 
+/* Writing other settings has to change these and nothing else. */
+static bool check_settings(void) {
+    static Settings cities[CITY_COUNT];
+    Pak archive;
+    Buffer file;
+    Settings read;
+    char name[TITLE_SIZE];
+    if (!settings_read_cities(game_dir, cities) || !pak_open(&archive, game_dir, L"main.pak")) return false;
+    bool ok = pak_read_named(&archive, "daten\\ber.ini", &file);
+    pak_close(&archive);
+    if (!ok) return false;
+    const char* original = (const char*)file.data;
+    for (int i = 0; ok && i < CITY_COUNT; i++) {
+        for (int k = 0; k < SETTING_COUNT; k++)
+            for (int v = 0; v < SETTING_RULES[k].count; v++)
+                ok = ok && cities[i].values[k][v] >= SETTING_RULES[k].lowest &&
+                     cities[i].values[k][v] <= SETTING_RULES[k].highest;
+        char* other = settings_write(original, &cities[i], "Test");
+        ok = ok && settings_read(other, &read) && memcmp(&read, &cities[i], sizeof read) == 0 &&
+             level_read_field(other, "NAME", name, sizeof name) && strcmp(name, "Test") == 0;
+        char* back = settings_write(other, &cities[0], "Berlin");
+        char* unchanged = settings_write(original, &cities[0], NULL);
+        ok = ok && strcmp(back, unchanged) == 0;
+        free(other);
+        free(back);
+        free(unchanged);
+    }
+    char* added = settings_write("NAME \"A\"", &cities[1], NULL);
+    ok = ok && settings_read(added, &read) && memcmp(&read, &cities[1], sizeof read) == 0;
+    free(added);
+    buffer_free(&file);
+    return ok;
+}
+
 /* Everything the cities are made of has to be on offer. */
 static bool check_offered(const Map* map) {
     for (int cell = 0; cell < map->columns * map->rows; cell++)
@@ -1148,7 +1197,7 @@ static bool check_city(const char* city) {
 static int check_all_cities(void) {
     if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
     UsualRange usual;
-    int failures = !measure_cities(&assets, game_dir, &usual);
+    int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings();
     /* the cities themselves show that every required kind is usual, and that suppliers are five */
     for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
     if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;

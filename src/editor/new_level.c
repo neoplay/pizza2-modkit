@@ -6,10 +6,10 @@
 #include "../level.h"
 #include "../messages.h"
 #include "../pak.h"
+#include "dialog.h"
 #include "document.h"
 
 enum { ID_BASE = 10, ID_NAME, ID_EMPTY };
-enum { NAME_LENGTH = 14 /* longer names are cut off in the game */ };
 
 static struct {
     const wchar_t *kit_dir, *game_dir;
@@ -57,12 +57,16 @@ static bool find_free_id(char id[4]) {
     return false;
 }
 
+bool level_name_read(HWND edit, char name[TITLE_SIZE]) {
+    wchar_t wide_name[LEVEL_NAME_LENGTH + 1];
+    GetWindowTextW(edit, wide_name, LEVEL_NAME_LENGTH + 1);
+    WideCharToMultiByte(CP_UTF8, 0, wide_name, -1, name, TITLE_SIZE, NULL, NULL);
+    return *name && !strchr(name, '"');
+}
+
 static bool create(void) {
-    wchar_t wide_name[NAME_LENGTH + 1];
     char name[TITLE_SIZE], id[4];
-    GetWindowTextW(dialog.name, wide_name, NAME_LENGTH + 1);
-    WideCharToMultiByte(CP_UTF8, 0, wide_name, -1, name, sizeof name, NULL, NULL);
-    if (!*name || strchr(name, '"')) return complain(ED_NEW_BAD_NAME, dialog.name);
+    if (!level_name_read(dialog.name, name)) return complain(ED_NEW_BAD_NAME, dialog.name);
     if (!find_free_id(id)) return false;
     const LRESULT city = SendMessageW(dialog.base, CB_GETCURSEL, 0, 0);
     if (city < 0 || city >= CITY_COUNT) return false;
@@ -83,66 +87,30 @@ static LRESULT CALLBACK dialog_proc(HWND window, UINT message, WPARAM wparam, LP
             dialog.done = true;
             return 0;
         case WM_CTLCOLORSTATIC:
-            SetBkMode((HDC)wparam, TRANSPARENT);
-            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+            return dialog_label_colour((HDC)wparam);
     }
     return DefWindowProcW(window, message, wparam, lparam);
 }
 
-static HWND add(const wchar_t* class_name, const wchar_t* text, DWORD style, int x, int y, int width, int height, int id,
-                HFONT font, int dpi) {
-    HWND control =
-        CreateWindowExW(wcscmp(class_name, L"EDIT") == 0 ? WS_EX_CLIENTEDGE : 0, class_name, text,
-                        WS_CHILD | WS_VISIBLE | style, MulDiv(x, dpi, 96), MulDiv(y, dpi, 96), MulDiv(width, dpi, 96),
-                        MulDiv(height, dpi, 96), dialog.window, (HMENU)(INT_PTR)id, NULL, NULL);
-    SendMessageW(control, WM_SETFONT, (WPARAM)font, TRUE);
-    return control;
-}
-
 bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, const wchar_t* game_dir, char id[4],
                       bool* empty) {
-    static bool registered;
-    if (!registered) {
-        WNDCLASSW info;
-        memset(&info, 0, sizeof info);
-        info.lpfnWndProc = dialog_proc;
-        info.lpszClassName = L"Pizza2NewLevel";
-        info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-        info.hCursor = LoadCursor(NULL, IDC_ARROW);
-        registered = RegisterClassW(&info) != 0;
-    }
     memset(&dialog, 0, sizeof dialog);
     dialog.kit_dir = kit_dir;
     dialog.game_dir = game_dir;
-    const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
-    RECT area = {0, 0, MulDiv(380, dpi, 96), MulDiv(200, dpi, 96)}, parent;
-    AdjustWindowRect(&area, style, FALSE);
-    GetWindowRect(owner, &parent);
-    const int width = area.right - area.left, height = area.bottom - area.top;
-    dialog.window = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, L"Pizza2NewLevel", ED_NEW_TITLE, style,
-                                    (parent.left + parent.right - width) / 2, (parent.top + parent.bottom - height) / 2,
-                                    width, height, owner, NULL, NULL, NULL);
-    add(L"STATIC", ED_NEW_BASE, 0, 16, 14, 340, 18, 0, font, dpi);
-    dialog.base = add(L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 16, 34, 348, 300, ID_BASE, font, dpi);
-    add(L"STATIC", ED_NEW_NAME, 0, 16, 66, 340, 18, 0, font, dpi);
-    dialog.name = add(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, 16, 86, 348, 24, ID_NAME, font, dpi);
-    dialog.empty = add(L"BUTTON", ED_NEW_EMPTY, WS_TABSTOP | BS_AUTOCHECKBOX, 16, 122, 348, 22, ID_EMPTY, font, dpi);
-    add(L"BUTTON", ED_OK, WS_TABSTOP | BS_DEFPUSHBUTTON, 138, 158, 108, 30, IDOK, font, dpi);
-    add(L"BUTTON", ED_CANCEL, WS_TABSTOP, 256, 158, 108, 30, IDCANCEL, font, dpi);
-    SendMessageW(dialog.name, EM_LIMITTEXT, NAME_LENGTH, 0);
+    HWND window = dialog.window = dialog_create(owner, L"Pizza2NewLevel", ED_NEW_TITLE, dialog_proc, 380, 200, dpi);
+    dialog_add(window, L"STATIC", ED_NEW_BASE, 0, (RECT){16, 14, 356, 32}, 0, font, dpi);
+    dialog.base = dialog_add(window, L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, (RECT){16, 34, 364, 334},
+                             ID_BASE, font, dpi);
+    dialog_add(window, L"STATIC", ED_NEW_NAME, 0, (RECT){16, 66, 356, 84}, 0, font, dpi);
+    dialog.name =
+        dialog_add(window, L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, (RECT){16, 86, 364, 110}, ID_NAME, font, dpi);
+    dialog.empty = dialog_add(window, L"BUTTON", ED_NEW_EMPTY, WS_TABSTOP | BS_AUTOCHECKBOX, (RECT){16, 122, 364, 144},
+                              ID_EMPTY, font, dpi);
+    dialog_add(window, L"BUTTON", ED_OK, WS_TABSTOP | BS_DEFPUSHBUTTON, (RECT){138, 158, 246, 188}, IDOK, font, dpi);
+    dialog_add(window, L"BUTTON", ED_CANCEL, WS_TABSTOP, (RECT){256, 158, 364, 188}, IDCANCEL, font, dpi);
+    SendMessageW(dialog.name, EM_LIMITTEXT, LEVEL_NAME_LENGTH, 0);
     fill_city_box(dialog.base, game_dir);
-    EnableWindow(owner, FALSE);
-    ShowWindow(dialog.window, SW_SHOW);
-    SetFocus(dialog.name);
-    MSG message;
-    while (!dialog.done && GetMessageW(&message, NULL, 0, 0) > 0) {
-        if (IsDialogMessageW(dialog.window, &message)) continue;
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
-    }
-    EnableWindow(owner, TRUE);
-    DestroyWindow(dialog.window);
-    SetForegroundWindow(owner);
+    dialog_run(window, owner, dialog.name, &dialog.done);
     if (dialog.created) {
         strcpy(id, dialog.result);
         *empty = dialog.start_empty;
