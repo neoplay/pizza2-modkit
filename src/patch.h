@@ -1,0 +1,20 @@
+/* Binary patches for pizza2.exe and the matching HUD frame sprite. */
+#ifndef PATCH_H
+#define PATCH_H
+
+#include "common.h"
+
+#define ORIGINAL_WIDTH 800
+#define FRAME_SPRITE "sprites\\BG001.spr"
+#define WIDE_FRAME_PATH L"sprites\\BGW01.spr"
+
+/* Width of the 600-pixel-high game picture that matches the monitor's aspect ratio. */
+int picture_width(int screen_width, int screen_height);
+
+/* Patches the executable in memory. Returns false, without a usable result, for unknown versions. */
+bool patch_executable(Buffer* exe, int width);
+
+/* Builds a frame sprite of the given width from the original 800x600 one. */
+bool widen_frame_sprite(const Buffer* sprite, int width, Buffer* out);
+
+#endif

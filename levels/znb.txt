@@ -1,0 +1,59 @@
+// BASE ber   (reuses the map, preview, names and pictures of this city)
+// Custom scenario: Berlin at night
+NAME		"Nachtschicht"
+SHORT		"znb"
+LAND		"Deutschland"
+MIETEN		55
+GEDULT		55
+KAUFPREIS	60
+EINKOMMEN	60
+QUALITAET	55
+KOMFORT		60
+KLIMA		-5	22	8	-10
+BEVOELKERUNG	280
+RATTE		25
+KAKERLAKE	25
+STINKBOMBE	15
+PUNK		50
+GRAFFITI	55
+//		kids	teens	studie	proll	clerk	rich	grufti	tourist
+VOLK		4	20	26	14	12	5	5	14
+BESUCHER	20	90	100	80	60	40	20	70
+//		GEMUESE	FLEISCH	FISCH	OBST	KAESE	GEWUERZ
+GESCHMACK	1	0	-1	-1	1	1
+BESONDERHEIT		0
+SCHWIERIGKEITGRAD	35
+POLIZEIANZAHL		2
+SPIELZEIT		3
+// Goals: see docs/reverse-engineering.md
+ZIELE			38	39	21
+STARTHQ			0
+MAXHQ			4
+STARTGELD		60000
+GEGNERANZAHL		2
+GEGNER_STARTHQ		1
+GEGNER_MAXHQ		4
+BRIEFING	"Die Clubs haben bis zum Morgen offen, die Küchen leider nicht. Erobern Sie das Berliner Nachtleben: Teens und Studenten haben Hunger, wenig Geld und einen lauten Musikgeschmack. Zwei Konkurrenten haben dieselbe Idee."
+DEBRIEFING	"Die Nacht gehört Ihnen. Vom Studentenwohnheim bis zur Tanzfläche isst man nur noch Ihre Pizza."
+FILIALEN	0	0	2	0
+FILIALEN	1	0	0	0
+FILIALEN	2	0	1	0
+SCHLAGER	30	20	0	90	10	0	60	30
+KLASSIK		0	0	30	0	50	100	80	20
+ITALO		10	20	40	70	20	20	50	90
+TECHNO		90	100	80	10	30	0	0	60
+ROCK		60	90	80	50	20	0	0	40
+MARSCH		20	0	0	30	10	40	90	20
+JAZZ		0	10	70	0	90	80	20	40
+MEDITATIV	10	10	60	0	70	40	10	20
+RADIO		50	50	50	60	10	0	10	90
+EINFACH		90	70	60	70	0	0	40	40
+MODERN		80	100	90	10	100	50	0	60
+RUSTIKAL	0	10	70	90	30	0	100	70
+EDEL		0	0	0	0	80	100	80	90
+GEMUESE		0	0	1	-1	1	1	-1	0
+FLEISCH		1	1	-1	1	-1	-1	1	0
+FISCH		0	-1	-1	0	0	1	1	0
+OBST		-1	-1	1	-1	1	1	0	-1
+KAESE		1	1	1	0	-1	0	-1	1
+GEWUERZ		-1	1	1	1	0	-1	0	1

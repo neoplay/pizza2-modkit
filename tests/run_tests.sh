@@ -1,0 +1,96 @@
+#!/bin/bash
+# File-level tests. Runs the mod-kit in Wine on throwaway copies of an original game folder.
+# Usage: tests/run_tests.sh GAME_DIR
+set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+GAME=${1:-}
+[ -f "$GAME/pizza2.exe" ] || { echo "usage: $0 GAME_DIR (an unmodified game folder)"; exit 2; }
+GAME=$(cd "$GAME" && pwd)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+run_wine() { env -i HOME="$WORK/home" PATH="$PATH" LANG=C.UTF-8 WINEARCH=win32 WINEPREFIX="$PREFIX" \
+    WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 60 wine "$@"; }
+mkdir -p "$WORK/home"
+PREFIX=$WORK/prefix run_wine wineboot -i >/dev/null 2>&1
+
+# Each group of tests gets its own prefix and kit, so groups can run in parallel.
+setup() {
+    PREFIX=$WORK/prefix-$1 KIT=$WORK/kit-$1 GROUP=$1
+    cp -a "$WORK/prefix" "$PREFIX"
+    mkdir -p "$KIT"
+    cp -r "$ROOT/build/PC2-ModKit.exe" "$ROOT/levels" "$ROOT/third_party/cnc-ddraw" "$KIT/"
+}
+report() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; sed 's/^/      /' "$KIT/modkit-log.txt"; fi; }
+new_game() { # the large archives are only linked
+    DIR=$WORK/game-$GROUP-$1
+    mkdir -p "$DIR/Resources"
+    find "$GAME" -maxdepth 1 -type f -exec cp --no-preserve=mode {} "$DIR/" \;
+    cp -r --no-preserve=mode "$GAME/Isokarten" "$DIR/"
+    ln -s "$GAME"/Resources/* "$DIR/Resources/"
+}
+modkit() { run_wine "$KIT/PC2-ModKit.exe" "--game=Z:${DIR//\//\\}" "$@"; }
+fingerprint() { (cd "$DIR" && { find . -type f -print0 | sort -z | xargs -0 sha256sum; find . -type d | sort; } | sha256sum); }
+golden() { (cd "$DIR" && sha256sum "$2" | cut -d' ' -f1 | grep -qx "$(awk -v k="$1" '$2==k{print $1}' "$ROOT/tests/golden.txt")"); }
+
+test_output() {
+    setup output; new_game a; local before after r
+    before=$(fingerprint)
+    for r in 1280x1024 1920x1080 3440x1440 5120x1440; do
+        modkit --resolution=$r --install && golden "exe-$r" pizza2_modkit.exe
+        report $? "executable for $r"
+        [ $r = 1280x1024 ] || { golden "frame-$r" sprites/BGW01.spr; report $? "HUD frame for $r"; }
+    done
+    after=$(fingerprint); modkit --resolution=5120x1440 --install
+    [ "$(fingerprint)" = "$after" ]; report $? "installing twice changes nothing"
+    modkit --resolution=1920x1080 --without=scaling --install
+    [ ! -e "$DIR/ddraw.dll" ] && [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
+    report $? "no widescreen without scaling"
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling --install
+    [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 2 ]; report $? "everything off leaves executable and manifest"
+    modkit --remove; report $? "remove succeeds"
+    [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"
+}
+
+test_user_files() {
+    setup user; new_game a; local before edited
+    echo mine >"$DIR/ddraw.dll"; mkdir "$DIR/daten"; echo mine >"$DIR/daten/st_info.txt"; before=$(fingerprint)
+    modkit --resolution=1920x1080 --install
+    [ -e "$DIR/ddraw.dll.pre-modkit" ] && [ -e "$DIR/daten/st_info.txt.pre-modkit" ]; report $? "existing files are backed up"
+    modkit --remove; [ "$(fingerprint)" = "$before" ]; report $? "existing files are restored"
+    new_game b; modkit --resolution=1920x1080 --install
+    echo edited >>"$DIR/daten/fi_info.txt"; edited=$(sha256sum <"$DIR/daten/fi_info.txt")
+    modkit --resolution=1920x1080 --install; modkit --remove
+    [ "$(sha256sum <"$DIR/daten/fi_info.txt")" = "$edited" ]; report $? "files edited by the user survive"
+    new_game c; before=$(fingerprint); echo mine >"$DIR/ddraw.dll"; before=$(fingerprint)
+    modkit --resolution=1920x1080 --install # turn it into an installation of the first release
+    mv "$DIR/modkit-installed.txt" "$DIR/modkit-installiert.txt"; mv "$DIR/ddraw.dll.pre-modkit" "$DIR/ddraw.dll.vor-modkit"
+    modkit --resolution=1920x1080 --install; [ ! -e "$DIR/modkit-installiert.txt" ] && [ -e "$DIR/ddraw.dll.pre-modkit" ]
+    report $? "old manifest and backups are migrated"
+    modkit --remove; [ "$(fingerprint)" = "$before" ]; report $? "migrated installation is removed completely"
+    new_game d; before=$(fingerprint); modkit --resolution=1920x1080 --install # same files as the script release, no manifest
+    rm "$DIR/modkit-installed.txt"; mv "$DIR/pizza2_modkit.exe" "$DIR/pizza2_mod.exe"
+    modkit --resolution=3440x1440 --install; modkit --remove
+    [ "$(fingerprint)" = "$before" ]; report $? "script release is adopted and removed completely"
+}
+
+test_bad_input() {
+    setup input; new_game a; local before
+    printf XX | dd of="$DIR/pizza2.exe" bs=1 seek=$((0x3cdd3)) conv=notrunc 2>/dev/null; before=$(fingerprint)
+    ! modkit --resolution=1920x1080 --install; report $? "unknown executable is rejected"
+    [ "$(fingerprint)" = "$before" ]; report $? "rejecting changes nothing"
+    new_game b
+    sed 's/"znb"/"zzz"/' "$KIT/levels/znb.txt" >"$KIT/levels/zab.txt"; echo broken >"$KIT/levels/ber.txt"
+    sed 's/"znb"/"zol"/; s/BASE/BASIS/' "$KIT/levels/znb.txt" >"$KIT/levels/zol.txt"
+    modkit --resolution=1920x1080 --install
+    [ -e "$DIR/daten/znb.ini" ] && [ ! -e "$DIR/daten/zab.ini" ] && ! grep -aq broken "$DIR/daten/ber.ini"
+    report $? "broken levels are skipped, good ones installed"
+    [ -e "$DIR/daten/zol.ini" ]; report $? "old BASIS keyword still works"
+}
+
+for group in test_output test_user_files test_bad_input; do $group >"$WORK/$group.log" 2>&1 & done
+wait
+cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
+passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
+echo "$passed passed, $failed failed"
+[ "$failed" = 0 ] && [ "$passed" = 22 ]

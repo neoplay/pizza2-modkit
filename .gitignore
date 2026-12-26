@@ -1,0 +1,13 @@
+/build/
+
+# Never commit files of the game
+*.pak
+*.PAK
+*.iso
+*.spr
+*.tga
+*.bik
+*.wav
+*.ldf
+pizza2*.exe
+/game/

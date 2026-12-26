@@ -1,0 +1,38 @@
+# PC2-ModKit
+
+Win32 program in C that patches a user's own copy of Pizza Connection 2. Background on the game's file
+formats, addresses and the reasons behind the patches: `docs/reverse-engineering.md`. Read it before
+touching `src/patch.c` or adding a level feature, and extend it when you learn something new.
+
+## Commands
+
+- `make`, `make package`: need `gcc-mingw-w64-i686`
+- `make test GAME_DIR=...`: needs Wine (`wine32:i386`) and an unmodified game folder; about 15 seconds
+- `make format`: clang-format; run before committing
+
+## Rules
+
+- Never commit game files or anything extracted from them. Everything is generated from the user's copy.
+- Do not remove or work around copy protection.
+- English for code, comments, file names, commit messages and documentation. User-visible text is German
+  and lives only in `src/messages.h`. Level files keep the game's German keywords.
+- The README stays general: no descriptions of individual options.
+- Never modify `pizza2.exe` or the PAK archives. Every file written to the game folder must go through
+  the payload and manifest (`src/payload.c`, `src/install.c`), so removal restores the folder exactly.
+- Every patch verifies the original bytes first and fails without writing anything.
+- Keep upgrades from released versions working (old manifest, backup suffix, setting names).
+
+## Testing
+
+- `tests/golden.txt` holds hashes of generated executables and HUD frames. A mismatch means the patch
+  output changed. Update a hash only after checking the new output in the running game.
+- The file tests do not start the game. For patch changes also start it in Wine and look at screenshots.
+- Wine needs a clean environment (`env -i ...`, see `run_wine` in the tests); it crashed otherwise.
+- Without cnc-ddraw the game needs a screen that offers the exact mode, e.g. Xvfb at 1432x600 for 21:9.
+  Otherwise it crashes on start. That is why widescreen depends on scaling.
+- Start the game with its full path. It derives its folder from `argv[0]`.
+
+## Not verified yet
+
+Real Windows, cnc-ddraw scaling, the inside of a restaurant and 32:9 in widescreen, save and load, sound.
+Known gaps: custom levels probably have no city music; the options page has a black area in widescreen.

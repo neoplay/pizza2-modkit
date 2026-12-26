@@ -1,0 +1,95 @@
+# Reverse engineering notes
+
+Addresses are virtual addresses in the German `pizza2.exe` (image base `0x400000`, 1,581,056 bytes,
+linked 2000-10-05, not packed). Section file offsets equal their RVAs, so file offset = address - base.
+
+## PAK archives (`Resources\*.pak`)
+
+| Offset | Content |
+|---|---|
+| `0x00` | `ResourceFile-ID-7654\n\r` |
+| `0x20` | creation date as text |
+| `0x60` | directory size, format version (100), obfuscation flag (3 x u32) |
+| `0x6c` | directory, followed by the uncompressed data |
+
+Directory byte `i` is decoded as `(b - i) ^ 0xaa`. It holds a u32 count, 20-byte entries and the names
+(zero-terminated, code page 1252). An entry is: file time (u64), size, data offset relative to `0x6c`,
+name offset relative to the name table. `tools/pak.py` lists and extracts archives.
+
+`main.pak` has texts, city definitions and sprites, `iso.pak` the city graphics, `sound.pak` and
+`movie.pak` the media. The executable has no reference to `UPDATE.PAK`: its corrected help texts are never
+loaded. They have the same names as the files in `daten\`.
+
+## Resource loading
+
+`sub_402010` opens a resource. If the field `+0x1ab8` of the resource manager is set, it tries loose files
+first, otherwise the archives. The game clears it for both managers at `0x43cdd3` and `0x43cf18`; setting
+it to 1 enables loose files. Folders are chosen by file type, e.g. `daten\`, `sprites\`, `pictures\`,
+`Backgrounds\`. Whether `sound.pak` can be overridden the same way is unknown.
+
+## Cities and levels
+
+A city is `daten\<id>.ini`, plain text in code page 1252. Free play lists `daten\*.ini` from disk, then from
+the archive, and drops duplicate ids. The position in the list selects sounds, so the original cities must
+stay first and in order.
+
+The city is loaded by its `SHORT` value, not by file name, and needs these files with that id:
+`daten\names_<id>.txt`, `sprites\maps\<id>.spr`, `Backgrounds\<id>.tga`, `Isokarten\<id>.iso`, and
+`pictures\pe_missionsbriefing_<id>.tga` when used in the campaign. Missing files crash the game. City music
+is looked up as `Mus_City_<id>_<n>.wav`. The map format (`.iso`) has not been decoded.
+
+Goals, start money and opponents from the file only apply in the campaign; free play uses the setup screen.
+
+### Campaign
+
+`daten\mission.txt` lists the ids in order. The mission number is at `0x581368`. The end of the campaign is
+hard-coded for ten missions (checks at `0x426571`, `0x4d0490`, `0x42250e`, `0x4ce6bb`), and mission speech is
+selected by number (`sub_48d020`).
+
+### Goal numbers (`ZIELE`)
+
+Derived from the order of the goal titles in `language.ldf`; spot-checked against the original campaign.
+
+| No. | Goal | No. | Goal |
+|---|---|---|---|
+| 0 | headquarters level | 22 | training |
+| 1 | rat in a rival restaurant | 23 | 50 % share of sales |
+| 2 | buy a restaurant | 24 | workers and rich |
+| 3 | market share: rich | 25 | ruin 1 opponent |
+| 4 | medium restaurant | 26 | protection money |
+| 5 | no department stores | 27 | 6 large restaurants |
+| 6 | 10 tourists | 28 | protect headquarters |
+| 7 | ruin a restaurant | 29 | blow up headquarters |
+| 8 | gourmet star | 30 | $100,000 |
+| 9 | gourmet stars | 31 | $500,000 |
+| 10 | ruin a reputation | 32 | $1,000,000 |
+| 11 | 50 % market share | 33 | $2,000,000 |
+| 12 | bestselling recipe | 34 | 70 % share of sales |
+| 13 | 3 police stations | 35 | 80 % share of sales |
+| 14 | protect restaurants | 36 | 80 % market share |
+| 15 | fixed style | 37 | market share: kids |
+| 16 | pizza sales | 38 | market share: teens |
+| 17 | $250,000 | 39 | market share: students |
+| 18 | blow up a restaurant | 40 | market share: workers |
+| 19 | ruin 2 opponents | 41 | market share: yuppies |
+| 20 | blow up headquarters | 42 | market share: seniors |
+| 21 | 5 good restaurants | 43 | market share: tourists |
+
+## Widescreen
+
+The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down
+to a multiple of 8 and limited to 800..2136. cnc-ddraw scales it to the monitor.
+
+- Display mode: `0x56d604` (width), `0x56d608` (height).
+- City viewport: `0x577180`/`0x577184` (current) and `0x577188`/`0x57718c` (default), 596x551.
+- `sub_4737f0(x, y, sprite, callback)` creates sprite windows, `sub_4738d0` picture windows at 0,0. Both are
+  redirected to code in the padding after `.text` (`0x55c500`) that shifts the window.
+- `BG001.spr` is the HUD frame. Its gadgets have fixed positions; those of the right-hand group are listed in
+  `src/hud_table.h`.
+- The minimap window is created at `0x42190e`.
+
+### 8-bit sprites (`.spr`)
+
+33-byte header, run-length data, palette. Header: data size (u32 at 0), width and height (u16 at 7 and 9,
+repeated at 19 and 21), data size again (u32 at 25), run key (byte 29). In the data, the key byte is followed
+by the number of transparent pixels; every other byte is one pixel. Runs do not cross rows.
