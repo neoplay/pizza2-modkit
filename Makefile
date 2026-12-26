@@ -55,7 +55,7 @@ $(BUILD):
 package: all
 	rm -rf $(PACKAGE) $(PACKAGE).zip
 	mkdir -p $(PACKAGE)
-	cp -r $(EXE) $(EDITOR) README.md LICENSE levels third_party/cnc-ddraw $(PACKAGE)/
+	cp -r $(EXE) $(EDITOR) README.md README.de.md LICENSE levels third_party/cnc-ddraw $(PACKAGE)/
 	cd $(BUILD) && python3 -m zipfile -c Pizza2-Modkit.zip Pizza2-Modkit
 
 test: all

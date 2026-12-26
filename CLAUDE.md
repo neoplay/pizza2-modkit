@@ -23,6 +23,8 @@ or start the workflow by hand on GitHub ("Actions", "Release", "Run workflow"). 
 - Do not remove or work around copy protection.
 - English for code, comments, file names, commit messages and documentation. User-visible text is German
   and lives only in `src/messages.h`. Level files keep the game's German keywords.
+- `README.de.md` is the German version of `README.md` for the players. Change both together; the part for developers is
+  only in English.
 - The README stays general: highlights in a few words, no descriptions of individual options (those are tooltips).
 - Pictures in `docs/images` show the artwork of the game only where the owner of the repository asked for it (the map
   editor in the README). Ask before adding another one.

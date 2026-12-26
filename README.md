@@ -1,5 +1,7 @@
 # 🍕 Pizza Connection 2 – Mod-Kit & Map Editor
 
+**English** · [Deutsch](README.de.md)
+
 [![Game version: German 1.004 (GOG)](https://img.shields.io/badge/game-German%201.004%20%28GOG%29-c0392b)](https://www.gog.com/en/game/pizza_connection_2)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-2d7dd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3a9d5d)](LICENSE)
