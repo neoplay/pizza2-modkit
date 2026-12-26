@@ -1,36 +1,104 @@
-# Pizza2-Modkit
+# 🍕 Pizza Connection 2 – Mod-Kit & Map Editor
 
-An unofficial mod-kit for the 2000 PC game *Pizza Connection 2* (*Fast Food Tycoon 2*). It makes the
-game more comfortable on current computers and lets you add your own content.
+![Game version: German 1.004 (GOG)](https://img.shields.io/badge/game-German%201.004%20%28GOG%29-c0392b)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-2d7dd2)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3a9d5d)](LICENSE)
 
-The mod-kit contains no game files. You need your own copy of the game, and everything is built from
-that copy on your computer. The original executable and archives are never modified, and the mod can be
-removed again at any time.
+**Play the pizza classic from 2000 on today's computers, and build your own cities for it.**
 
-> **Status:** early development.
+This unofficial mod-kit brings *Pizza Connection 2* (*Fast Food Tycoon 2* in the USA) to wide monitors, makes it run
+more smoothly and adds a map editor. One click installs everything, another one removes it.
 
-## Required version
+<p align="center">
+  <img src="docs/images/modkit.png" width="560" alt="The window of the mod-kit with its options and the buttons to play and to open the map editor">
+</p>
 
-You need the **German version 1.004** of the game, as sold on GOG.com. The number is in the file
-`pizza connection ii.ver` in the game folder; Windows shows 1.0.0.1 for `pizza2.exe`, which says nothing.
-The mod-kit checks the program before it changes anything and tells you if another version does not fit.
+## Highlights
 
-## Usage
+| | |
+|---|---|
+| 🖥️ **Made for today's monitors** | See more of the city on 16:9 and 21:9, on the whole screen or in a window |
+| 🎞️ **Smoother and faster** | A fluid view of the city, and keys that speed up the game |
+| 🏙️ **Your own levels** | Play your own cities next to the original ones |
+| 🗺️ **Map editor** | Place buildings, draw streets and walkways, paint the ground, and have the map checked |
+| 🛟 **Safe to try** | No original file gets lost, and the mod can be removed at any time |
+
+> **Status:** early development. Longer play sessions have not been tested much yet.
+
+## What you need
+
+- Windows
+- Your own copy of the game: the **German version 1.004**, as sold on [GOG.com](https://www.gog.com)
+
+The mod-kit contains no files of the game. It builds everything on your computer from your copy.
+
+<details>
+<summary>Which version do I have?</summary>
+
+<br>
+
+The number is in the file `pizza connection ii.ver` in the game folder. Windows shows 1.0.0.1 for `pizza2.exe`, which
+says nothing. The mod-kit checks the program before it changes anything and tells you if your version does not fit.
+
+</details>
+
+## Getting started
 
 1. Unpack the release into its own folder.
-2. Start `Pizza2-Modkit.exe` and select your game folder. Everything else appears once the right game was found.
-3. Click **Spielen** ("Play"). This installs the mod if necessary, or brings changed options and levels into the game.
+2. Start `Pizza2-Modkit.exe`. If it does not find the game by itself, select the game folder.
+3. Choose your options and click **Spielen** ("Play").
 
-No original file gets lost: the mod-kit only adds files. If one of the same name exists, it is backed up first, and
-**Mod entfernen** ("Remove mod") restores it.
+That's it. The mod is installed on the first start, and later changes are brought into the game the same way. Rest the
+mouse on an option to read what it does. The user interface is in German, like the game.
 
-**Mapeditor** opens `Pizza2-Mapeditor.exe` from the same folder, which edits the maps of your own levels.
+## Building your own city
 
-The user interface is in German, like the game.
+Click **Mapeditor** in the mod-kit, take one of the original cities as a template and change it, or start from scratch.
+The editor reminds you of what a working level needs, from streets to suppliers, and keeps backups of your work. The
+next click on **Spielen** brings the level into the game.
 
-## Building
+## Questions
 
-The program is cross-compiled on Linux with MinGW-w64 (`gcc-mingw-w64-i686` on Debian and Ubuntu):
+<details>
+<summary>Does it change my game?</summary>
+
+<br>
+
+It only adds files. If one of the same name exists, it is backed up first. **Mod entfernen** ("Remove mod") deletes what
+was added and restores the backups. Your saved games stay.
+
+</details>
+
+<details>
+<summary>The mod-kit says that it may not write to the game folder</summary>
+
+<br>
+
+Windows protects folders such as `C:\Program Files (x86)`. The mod-kit offers to start again as administrator.
+
+</details>
+
+<details>
+<summary>The game crashed. What can I do?</summary>
+
+<br>
+
+If the crash report is turned on, look for `modkit-crash.txt` in the game folder and attach it when you report the
+problem.
+
+</details>
+
+## For developers
+
+What we found out about the program and its file formats is written down in
+[docs/reverse-engineering.md](docs/reverse-engineering.md).
+
+<details>
+<summary>Building and testing</summary>
+
+<br>
+
+The programs are written in C and cross-compiled on Linux with MinGW-w64 (`gcc-mingw-w64-i686` on Debian and Ubuntu):
 
 ```sh
 make            # build/Pizza2-Modkit.exe and build/Pizza2-Mapeditor.exe
@@ -43,15 +111,18 @@ The tests need Wine with 32-bit support, `xvfb-run` and an unmodified game folde
 make test GAME_DIR="/path/to/Pizza Connection 2"
 ```
 
+</details>
+
 ## Thanks
 
-The smoother picture and the keys for the speed of the game were inspired by
-[pc2fix](https://github.com/mallgrab/pc2fix) by mallgrab, a fix for the American version *Fast Food Tycoon 2*.
+- [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) by FunkyFr3sh brings the old graphics to current versions of
+  Windows. It is included under its own [MIT license](third_party/cnc-ddraw/LICENSE.txt).
+- [pc2fix](https://github.com/mallgrab/pc2fix) by mallgrab, a fix for the American version, inspired the smoother picture
+  and the keys for the speed of the game.
 
-## Third-party software
+## License
 
-[cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) by FunkyFr3sh is included under the
-[MIT license](third_party/cnc-ddraw/LICENSE.txt).
+The mod-kit and the map editor are available under the [MIT license](LICENSE). It does not cover the game itself.
 
-This project is not affiliated with the developers or publishers of the game. All trademarks belong to
-their owners.
+This is a fan project. It is not affiliated with the developers or publishers of the game. All trademarks belong to their
+owners.

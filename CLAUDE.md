@@ -17,7 +17,8 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 - Do not remove or work around copy protection.
 - English for code, comments, file names, commit messages and documentation. User-visible text is German
   and lives only in `src/messages.h`. Level files keep the game's German keywords.
-- The README stays general: no descriptions of individual options.
+- The README stays general: highlights in a few words, no descriptions of individual options (those are tooltips).
+- Pictures in the repository must not show the game or its artwork. The window of the mod-kit is fine.
 - Never modify `pizza2.exe` or the PAK archives. Every file written to the game folder must go through
   the payload and manifest (`src/payload.c`, `src/install.c`), so removal restores the folder exactly.
 - Every patch verifies the original bytes first and fails without writing anything.
