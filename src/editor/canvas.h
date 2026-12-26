@@ -4,13 +4,14 @@
 #define CANVAS_H
 
 #include "document.h"
+#include "ground_tool.h"
 #include "path_tool.h"
 #include "scene.h"
 
 #define SELECTION_COLOUR RGB(0, 200, 255)
 #define INVALID_COLOUR RGB(255, 0, 200)
 
-typedef enum { TOOL_OBJECTS, TOOL_FOOTPATHS, TOOL_LANES, TOOL_CROSSINGS, TOOL_COUNT } Tool;
+typedef enum { TOOL_OBJECTS, TOOL_FOOTPATHS, TOOL_LANES, TOOL_CROSSINGS, TOOL_GROUND, TOOL_COUNT } Tool;
 
 enum { LAYER_FOOTPATHS, LAYER_LANES, LAYER_CROSSINGS, LAYER_GRID, LAYER_COUNT };
 
@@ -23,13 +24,15 @@ typedef struct Canvas {
     bool flat_objects, flat_paths; /* show footprints only: with the tool for objects, and with the others */
     Tool tool;
     PathTool path;
+    GroundTool ground;
+    const wchar_t* game_dir;
     int brush;         /* object being placed, or NO_OBJECT to select */
     double x, y, zoom; /* top left corner of the view in the ground picture, and scale */
 
     bool* selected; /* one per cell */
     int selected_count;
 
-    enum { DRAG_NONE, DRAG_VIEW, DRAG_OBJECTS, DRAG_NODES, DRAG_CROSSINGS, DRAG_FRAME } drag;
+    enum { DRAG_NONE, DRAG_VIEW, DRAG_OBJECTS, DRAG_NODES, DRAG_CROSSINGS, DRAG_GROUND, DRAG_FRAME } drag;
     POINT drag_start, mouse; /* in the window */
     int drag_cell;           /* where the grabbed object stands */
     bool dragged;            /* moved far enough to be more than a click */
@@ -59,7 +62,9 @@ void canvas_show_cell(Canvas* canvas, int cell);
 int canvas_cell_under_mouse(const Canvas* canvas);
 RECT canvas_visible_area(const Canvas* canvas); /* in the ground picture */
 
-/* For the path tool. */
+/* For the tools. */
+void canvas_apply_ground(Canvas* canvas, GroundChange ground, Change* changes, int count);
+void canvas_redraw_scene(Canvas* canvas);
 bool canvas_edits_paths(const Canvas* canvas);
 void canvas_changed(Canvas* canvas);
 void canvas_refresh(Canvas* canvas); /* repaints and updates the status */

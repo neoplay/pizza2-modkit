@@ -11,7 +11,8 @@ typedef struct {
     HBITMAP bitmap;
     uint32_t* pixels;
     bool show_ground, show_objects;
-    bool flat; /* footprints instead of the objects */
+    const uint32_t* other_ground; /* shown instead of ground and objects, or NULL */
+    bool flat;                    /* footprints instead of the objects */
 } Scene;
 
 bool scene_create(Scene* scene);

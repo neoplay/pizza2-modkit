@@ -45,7 +45,7 @@ static POINT to_ground(const Canvas* canvas, POINT window) {
 
 static int cell_at(const Canvas* canvas, POINT window) {
     const POINT ground = to_ground(canvas, window);
-    const Map* map = &canvas->document->map;
+    const Map* map = ground_shown_map(canvas); /* cities differ in size */
     return map_cell_at(map, ground.x + map->ground_x, ground.y + map->ground_y);
 }
 
@@ -121,13 +121,17 @@ void canvas_document_opened(Canvas* canvas) {
     canvas_center(canvas, GROUND_WIDTH / 2, GROUND_HEIGHT / 2);
 }
 
+void canvas_redraw_scene(Canvas* canvas) {
+    if (canvas->document) scene_draw(canvas->scene, &canvas->document->map, canvas->assets, NULL);
+    canvas_refresh(canvas);
+    notify(canvas, CANVAS_VIEW_MOVED); /* the overview shows the same picture */
+}
+
 static void update_flat(Canvas* canvas) {
     const bool flat = canvas->tool == TOOL_OBJECTS ? canvas->flat_objects : canvas->flat_paths;
     if (canvas->scene->flat == flat) return;
     canvas->scene->flat = flat;
-    if (canvas->document) scene_draw(canvas->scene, &canvas->document->map, canvas->assets, NULL);
-    canvas_refresh(canvas);
-    notify(canvas, CANVAS_VIEW_MOVED); /* the overview shows the same picture */
+    canvas_redraw_scene(canvas);
 }
 
 void canvas_toggle_flat(Canvas* canvas) {
@@ -138,6 +142,7 @@ void canvas_toggle_flat(Canvas* canvas) {
 
 void canvas_set_tool(Canvas* canvas, Tool tool) {
     canvas->tool = tool;
+    ground_leave(canvas);
     update_flat(canvas);
     path_reset(canvas);
     if (canvas->document) select_none(canvas);
@@ -147,6 +152,7 @@ void canvas_set_tool(Canvas* canvas, Tool tool) {
 void canvas_cancel(Canvas* canvas) {
     if (!canvas->document) return;
     if (canvas_edits_paths(canvas)) path_cancel(canvas);
+    if (canvas->tool == TOOL_GROUND) ground_cancel(canvas);
     select_none(canvas);
     canvas_set_brush(canvas, NO_OBJECT);
 }
@@ -183,6 +189,8 @@ static void include_object(const Canvas* canvas, RECT* area, int object, int cel
 static void show_step(Canvas* canvas, const Step* step) {
     if (!step) return;
     path_reset(canvas);
+    const RECT ground = ground_change_area(&step->ground);
+    if (!IsRectEmpty(&ground)) scene_draw(canvas->scene, &canvas->document->map, canvas->assets, &ground);
     for (int i = 0; i < step->count; i++) {
         RECT area = {0, 0, 0, 0};
         const Change* change = &step->changes[i];
@@ -192,6 +200,11 @@ static void show_step(Canvas* canvas, const Step* step) {
         if (canvas->document->map.tiles[change->cell].object == NO_OBJECT) select_cell(canvas, change->cell, false);
     }
     canvas_changed(canvas);
+}
+
+void canvas_apply_ground(Canvas* canvas, GroundChange ground, Change* changes, int count) {
+    document_apply_ground(canvas->document, ground, changes, count);
+    show_step(canvas, &canvas->document->history[canvas->document->history_position - 1]);
 }
 
 static void apply(Canvas* canvas, Change* changes, int count) {
@@ -320,22 +333,7 @@ static void begin_stroke(Canvas* canvas) {
     canvas_begin_drag(canvas, DRAG_CROSSINGS);
 }
 
-/* The original cities have no objects on crossings, so cells with objects are left out. */
-static void end_stroke(Canvas* canvas) {
-    const Map* map = &canvas->document->map;
-    Change* changes = malloc((size_t)cell_count(canvas) * sizeof *changes);
-    int count = 0;
-    for (int cell = 0; cell < cell_count(canvas); cell++) {
-        if (!canvas->stroke[cell]) continue;
-        if (canvas->stroke_crossing && map->tiles[cell].object != NO_OBJECT) continue;
-        changes[count].cell = cell;
-        changes[count].after = map->tiles[cell];
-        changes[count++].after.crossing = canvas->stroke_crossing;
-    }
-    if (count == 0) MessageBeep(MB_OK);
-    apply(canvas, changes, count);
-    free(changes);
-}
+static void end_stroke(Canvas* canvas) { ground_paint_crossings(canvas, canvas->stroke, canvas->stroke_crossing); }
 
 /* ---- painting ---- */
 
@@ -457,6 +455,8 @@ static void draw_network(const Canvas* canvas, HDC dc, int which) {
 }
 
 static void draw_overlays(const Canvas* canvas, HDC dc) {
+    if (canvas->tool == TOOL_GROUND) ground_draw(canvas, dc);
+    if (canvas->scene->other_ground) return;
     const Map* map = &canvas->document->map;
     if (canvas->layers[LAYER_GRID]) draw_grid(canvas, dc);
     if (canvas->layers[LAYER_FOOTPATHS] || canvas->tool == TOOL_FOOTPATHS) draw_network(canvas, dc, FOOTPATHS);
@@ -548,6 +548,10 @@ static void left_button_down(Canvas* canvas, bool add) {
         path_button_down(canvas, add);
         return;
     }
+    if (canvas->tool == TOOL_GROUND) {
+        ground_button_down(canvas);
+        return;
+    }
     if (canvas->tool == TOOL_CROSSINGS) {
         begin_stroke(canvas);
         InvalidateRect(canvas->window, NULL, FALSE);
@@ -594,6 +598,8 @@ static void end_drag(Canvas* canvas) {
         select_frame(canvas);
     else if (kind == DRAG_CROSSINGS)
         end_stroke(canvas);
+    else if (kind == DRAG_GROUND)
+        ground_button_up(canvas);
     canvas->drag = DRAG_NONE;
     ReleaseCapture();
     InvalidateRect(canvas->window, NULL, FALSE);
@@ -611,6 +617,7 @@ static void mouse_moved(Canvas* canvas, POINT mouse) {
     if (canvas->drag != DRAG_NONE &&
         (abs(mouse.x - canvas->drag_start.x) >= DRAG_THRESHOLD || abs(mouse.y - canvas->drag_start.y) >= DRAG_THRESHOLD))
         canvas->dragged = true;
+    ground_mouse_moved(canvas);
     if (canvas->drag == DRAG_CROSSINGS) {
         const int steps = max(abs(mouse.x - last.x), abs(mouse.y - last.y)) / 4 + 1; /* a fast mouse skips cells */
         for (int i = 1; i <= steps; i++) {

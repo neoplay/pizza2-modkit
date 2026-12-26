@@ -65,13 +65,14 @@ bool document_create(const wchar_t* kit_dir, const wchar_t* game_dir, const char
     return ok;
 }
 
-static bool load_ground(Assets* assets, const wchar_t* kit_dir, const Document* document, uint32_t* ground) {
+static bool load_ground(Assets* assets, const wchar_t* kit_dir, Document* document, uint32_t* ground) {
     wchar_t path[PATH_CAP];
     char name[32];
     Buffer file;
     level_path(path, kit_dir, document->id, L"tga");
     if (file_exists(path)) {
         if (!read_file(path, &file)) return false;
+        document->own_ground = true;
     } else {
         snprintf(name, sizeof name, "backgrounds\\%s.tga", document->base);
         if (!pak_read_named(&assets->archive, name, &file)) return false;
@@ -79,6 +80,21 @@ static bool load_ground(Assets* assets, const wchar_t* kit_dir, const Document* 
     const bool ok = ground_decode(&file, ground);
     buffer_free(&file);
     return ok;
+}
+
+static void load_surfaces(Document* document, const wchar_t* kit_dir) {
+    wchar_t path[PATH_CAP];
+    Buffer file;
+    const uint32_t cells = (uint32_t)(document->map.columns * document->map.rows);
+    level_path(path, kit_dir, document->id, L"sfc");
+    if (!file_exists(path) || !read_file(path, &file)) return;
+    bool ok = file.size == cells;
+    for (uint32_t i = 0; ok && i < cells; i++) ok = file.data[i] < SURFACE_COUNT;
+    if (ok) {
+        document->surfaces = malloc(cells);
+        memcpy(document->surfaces, file.data, cells);
+    }
+    buffer_free(&file);
 }
 
 bool document_open(Document* document, Assets* assets, const wchar_t* kit_dir, const wchar_t* game_dir, const char* id,
@@ -107,11 +123,36 @@ bool document_open(Document* document, Assets* assets, const wchar_t* kit_dir, c
         ok = map_load(&document->map, &file, &assets->objects);
         buffer_free(&file);
     }
+    document->ground = ground;
     if (ok && !load_ground(assets, kit_dir, document, ground)) {
         map_free(&document->map);
         ok = false;
     }
     if (!ok) log_line(MSG_EDITOR_BAD_MAP, id);
+    if (ok && document->own_ground) load_surfaces(document, kit_dir);
+    return ok;
+}
+
+void document_find_surfaces(Document* document, const GroundSource* source) {
+    const size_t cells = (size_t)document->map.columns * document->map.rows;
+    if (document->surfaces) return;
+    document->surfaces = malloc(cells);
+    if (document->own_ground)
+        surfaces_find(&document->map, document->ground, document->surfaces);
+    else
+        memcpy(document->surfaces, source->surfaces, cells);
+}
+
+static bool save_ground(const Document* document, const wchar_t* kit_dir, wchar_t* path) {
+    Buffer file;
+    level_path(path, kit_dir, document->id, L"tga");
+    if (!ground_encode(document->ground, &file)) return false;
+    bool ok = write_file(path, file.data, file.size);
+    buffer_free(&file);
+    if (ok && document->surfaces) {
+        level_path(path, kit_dir, document->id, L"sfc");
+        ok = write_file(path, document->surfaces, (uint32_t)(document->map.columns * document->map.rows));
+    }
     return ok;
 }
 
@@ -120,8 +161,9 @@ bool document_save(Document* document, const Assets* assets, const wchar_t* kit_
     Buffer file;
     level_path(path, kit_dir, document->id, L"iso");
     if (!map_save(&document->map, &assets->objects, &file)) return false;
-    const bool ok = write_file(path, file.data, file.size);
+    bool ok = write_file(path, file.data, file.size);
     buffer_free(&file);
+    if (ok && document->own_ground) ok = save_ground(document, kit_dir, path);
     if (ok)
         document->saved_position = document->history_position;
     else
@@ -135,6 +177,7 @@ static void forget_steps(Document* document, int from) {
     for (int i = from; i < document->history_count; i++) {
         free(document->history[i].changes);
         free(document->history[i].network.nodes);
+        ground_change_free(&document->history[i].ground);
     }
     if (document->history_count > from) document->history_count = from;
 }
@@ -142,6 +185,7 @@ static void forget_steps(Document* document, int from) {
 void document_close(Document* document) {
     forget_steps(document, 0);
     free(document->history);
+    free(document->surfaces);
     map_free(&document->map);
     memset(document, 0, sizeof *document);
 }
@@ -162,7 +206,8 @@ static Step* add_step(Document* document) {
     return step;
 }
 
-static void swap_network(Document* document, Step* step) {
+static void swap_other_states(Document* document, Step* step) {
+    ground_change_swap(&step->ground, document->ground, document->surfaces);
     if (step->kind < 0) return;
     const Network current = document->map.networks[step->kind];
     document->map.networks[step->kind] = step->network;
@@ -173,27 +218,57 @@ void document_apply_network(Document* document, int kind, Network network) {
     Step* step = add_step(document);
     step->kind = kind;
     step->network = network;
-    swap_network(document, step);
+    swap_other_states(document, step);
+}
+
+/* Keeps those changes that change something, and makes them. */
+static void make_changes(Document* document, Step* step, Change* changes, int count) {
+    step->changes = malloc(((size_t)count + 1) * sizeof *step->changes);
+    for (int i = 0; i < count; i++) {
+        changes[i].before = document->map.tiles[changes[i].cell];
+        if (same_tile(changes[i].before, changes[i].after)) continue;
+        step->changes[step->count++] = changes[i];
+        document->map.tiles[changes[i].cell] = changes[i].after;
+    }
 }
 
 void document_apply(Document* document, Change* changes, int count) {
-    int real = 0;
-    for (int i = 0; i < count; i++) {
-        changes[i].before = document->map.tiles[changes[i].cell];
-        if (!same_tile(changes[i].before, changes[i].after)) changes[real++] = changes[i];
+    int i = 0;
+    while (i < count && same_tile(document->map.tiles[changes[i].cell], changes[i].after)) i++;
+    if (i < count) make_changes(document, add_step(document), changes, count);
+}
+
+/* Pictures need a lot of memory, so the oldest steps are given up at some point. */
+static void limit_history(Document* document) {
+    enum { MAX_PATCHES = 24000 }; /* about 200 MB */
+    int patches = 0, first = document->history_count;
+    while (first > 0 && patches + document->history[first - 1].ground.count <= MAX_PATCHES)
+        patches += document->history[--first].ground.count;
+    first = min(first, document->history_count - 1);
+    if (first <= 0) return;
+    for (int i = 0; i < first; i++) {
+        free(document->history[i].changes);
+        free(document->history[i].network.nodes);
+        ground_change_free(&document->history[i].ground);
     }
-    if (real == 0) return;
+    document->history_count -= first;
+    document->history_position -= first;
+    document->saved_position = document->saved_position < first ? -1 : document->saved_position - first;
+    memmove(document->history, document->history + first, (size_t)document->history_count * sizeof *document->history);
+}
+
+void document_apply_ground(Document* document, GroundChange ground, Change* changes, int count) {
     Step* step = add_step(document);
-    step->count = real;
-    step->changes = malloc((size_t)real * sizeof *step->changes);
-    memcpy(step->changes, changes, (size_t)real * sizeof *step->changes);
-    for (int i = 0; i < real; i++) document->map.tiles[changes[i].cell] = changes[i].after;
+    step->ground = ground;
+    make_changes(document, step, changes, count);
+    document->own_ground = document->own_ground || ground.count > 0;
+    limit_history(document);
 }
 
 const Step* document_undo(Document* document) {
     if (document->history_position == 0) return NULL;
     Step* step = &document->history[--document->history_position];
-    swap_network(document, step);
+    swap_other_states(document, step);
     for (int i = step->count - 1; i >= 0; i--) document->map.tiles[step->changes[i].cell] = step->changes[i].before;
     return step;
 }
@@ -201,7 +276,7 @@ const Step* document_undo(Document* document) {
 const Step* document_redo(Document* document) {
     if (document->history_position == document->history_count) return NULL;
     Step* step = &document->history[document->history_position++];
-    swap_network(document, step);
+    swap_other_states(document, step);
     for (int i = 0; i < step->count; i++) document->map.tiles[step->changes[i].cell] = step->changes[i].after;
     return step;
 }

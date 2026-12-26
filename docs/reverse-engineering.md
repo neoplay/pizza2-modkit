@@ -161,6 +161,14 @@ wrong slopes). From its code and the ten cities, all confirmed with changed maps
 - `sub_547ec0` finds ways. It has room for 6000 nodes (from the code, not tested). Its "tempstack exceeded" at 400 nodes is
   harmless; a way of 717 nodes works.
 
+### Ground pictures
+
+`backgrounds\<id>.tga` is painted as a whole: no two cells are alike, and the game has no ground tiles. Everything follows the
+grid, though. A lane is one cell wide, kerbs run along the edges of cells, centre lines between two cells, and zebra
+crossings fill whole cells. The game accepts any palette. The map editor recognises the surface of each cell
+(`src/editor/surface.c`) and puts new ground together from cells with the same surroundings (`src/editor/ground.c`).
+Tested in the game: painted streets, a picture that mixes two cities, and a city whose ground was painted completely anew.
+
 ### Objects
 
 `isodaten\isodaten.idx` in `iso.pak` lists 2467 objects: u8, name (50 bytes), three flags for the sprites of other zoom

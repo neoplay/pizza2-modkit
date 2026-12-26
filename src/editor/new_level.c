@@ -18,23 +18,24 @@ static struct {
     bool done, created;
 } dialog;
 
-static void fill_cities(void) {
+void fill_city_box(HWND box, const wchar_t* game_dir) {
     Pak archive;
-    if (!pak_open(&archive, dialog.game_dir, L"main.pak")) return;
+    const bool opened = pak_open(&archive, game_dir, L"main.pak");
     for (int i = 0; i < CITY_COUNT; i++) {
         char path[32], title[TITLE_SIZE];
         wchar_t wide[TITLE_SIZE];
         Buffer file;
         snprintf(path, sizeof path, "daten\\%s.ini", CITIES[i]);
-        if (!pak_read_named(&archive, path, &file)) continue;
-        if (!level_read_field((const char*)file.data, "NAME", title, sizeof title)) strcpy(title, CITIES[i]);
+        strcpy(title, CITIES[i]);
+        if (opened && pak_read_named(&archive, path, &file)) {
+            if (!level_read_field((const char*)file.data, "NAME", title, sizeof title)) strcpy(title, CITIES[i]);
+            buffer_free(&file);
+        }
         MultiByteToWideChar(CODEPAGE_GAME, 0, title, -1, wide, TITLE_SIZE);
-        const LRESULT item = SendMessageW(dialog.base, CB_ADDSTRING, 0, (LPARAM)wide);
-        SendMessageW(dialog.base, CB_SETITEMDATA, (WPARAM)item, i);
-        buffer_free(&file);
+        SendMessageW(box, CB_ADDSTRING, 0, (LPARAM)wide);
     }
-    pak_close(&archive);
-    SendMessageW(dialog.base, CB_SETCURSEL, 0, 0);
+    if (opened) pak_close(&archive);
+    SendMessageW(box, CB_SETCURSEL, 0, 0);
 }
 
 static bool complain(const wchar_t* text, HWND control) {
@@ -63,8 +64,7 @@ static bool create(void) {
     WideCharToMultiByte(CP_UTF8, 0, wide_name, -1, name, sizeof name, NULL, NULL);
     if (!*name || strchr(name, '"')) return complain(ED_NEW_BAD_NAME, dialog.name);
     if (!find_free_id(id)) return false;
-    const LRESULT item = SendMessageW(dialog.base, CB_GETCURSEL, 0, 0);
-    const LRESULT city = SendMessageW(dialog.base, CB_GETITEMDATA, (WPARAM)item, 0);
+    const LRESULT city = SendMessageW(dialog.base, CB_GETCURSEL, 0, 0);
     if (city < 0 || city >= CITY_COUNT) return false;
     log_clear();
     if (!document_create(dialog.kit_dir, dialog.game_dir, CITIES[city], id, name)) return complain(log_text, dialog.name);
@@ -127,7 +127,7 @@ bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, c
     add(L"BUTTON", ED_OK, WS_TABSTOP | BS_DEFPUSHBUTTON, 138, 126, 108, 30, IDOK, font, dpi);
     add(L"BUTTON", ED_CANCEL, WS_TABSTOP, 256, 126, 108, 30, IDCANCEL, font, dpi);
     SendMessageW(dialog.name, EM_LIMITTEXT, NAME_LENGTH, 0);
-    fill_cities();
+    fill_city_box(dialog.base, game_dir);
     EnableWindow(owner, FALSE);
     ShowWindow(dialog.window, SW_SHOW);
     SetFocus(dialog.name);

@@ -18,6 +18,17 @@
 #include "palette.h"
 #include "scene.h"
 
+/* What the ground tool can do. The last one copies. */
+static const struct {
+    Surface surface;
+    const wchar_t* name;
+} SURFACES[] = {{SURFACE_PAVEMENT, ED_SURFACE_PAVEMENT},
+                {SURFACE_ROAD, ED_SURFACE_ROAD},
+                {SURFACE_GRASS, ED_SURFACE_GRASS},
+                {SURFACE_PARK_PATH, ED_SURFACE_PARK_PATH},
+                {SURFACE_OTHER, ED_SURFACE_COPY}};
+enum { SURFACE_BUTTONS = sizeof SURFACES / sizeof *SURFACES, COPY = SURFACE_BUTTONS - 1 };
+
 enum {
     ID_CANVAS = 10,
     ID_OVERVIEW,
@@ -28,7 +39,8 @@ enum {
     ID_SEARCH_LABEL,
     ID_HELP,
     ID_PROBLEM_TITLE,
-    ID_PROBLEMS
+    ID_PROBLEMS,
+    ID_CITY
 };
 enum { TIMER_CHECK = 1, CHECK_DELAY = 300 /* ms after the last change */ };
 enum {
@@ -44,9 +56,12 @@ enum {
     CMD_GROUND,
     CMD_OBJECTS,
     CMD_FLAT,
-    CMD_LAYER,                          /* one per layer */
-    CMD_TOOL = CMD_LAYER + LAYER_COUNT, /* one per tool */
-    CMD_ZOOM_IN = CMD_TOOL + TOOL_COUNT,
+    CMD_LAYER,                           /* one per layer */
+    CMD_TOOL = CMD_LAYER + LAYER_COUNT,  /* one per tool */
+    CMD_SURFACE = CMD_TOOL + TOOL_COUNT, /* one per kind of ground */
+    CMD_PAINT_LANES = CMD_SURFACE + SURFACE_BUTTONS,
+    CMD_FILL,
+    CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
     CMD_LEVEL = 1000 /* one per level */
 };
@@ -61,7 +76,8 @@ static Canvas canvas;
 static Palette palette;
 static char levels[MAX_LEVELS][4];
 static int level_count, dpi = 96;
-static HWND window, overview, status, search_label, tool_buttons[TOOL_COUNT], help, problem_title, problem_list;
+static HWND window, overview, status, search_label, tool_buttons[TOOL_COUNT], help, problem_title, problem_list,
+    surface_buttons[SURFACE_BUTTONS], city_box;
 static Problem problems[MAX_PROBLEMS];
 static int problem_count;
 static HMENU menu, open_menu;
@@ -71,8 +87,10 @@ static int scaled(int value) { return MulDiv(value, dpi, 96); }
 
 static void wide_title(wchar_t* out) { MultiByteToWideChar(CP_UTF8, 0, document.title, -1, out, TITLE_SIZE); }
 
-static const wchar_t* const TOOL_NAMES[TOOL_COUNT] = {ED_TOOL_OBJECTS, ED_TOOL_FOOTPATHS, ED_TOOL_LANES, ED_TOOL_CROSSINGS};
-static const wchar_t* const TOOL_HELP[TOOL_COUNT] = {L"", ED_HELP_FOOTPATHS, ED_HELP_LANES, ED_HELP_CROSSINGS};
+static const wchar_t* const TOOL_NAMES[TOOL_COUNT] = {ED_TOOL_OBJECTS, ED_TOOL_FOOTPATHS, ED_TOOL_LANES, ED_TOOL_CROSSINGS,
+                                                      ED_TOOL_GROUND};
+static const wchar_t* const TOOL_HELP[TOOL_COUNT] = {L"", ED_HELP_FOOTPATHS, ED_HELP_LANES, ED_HELP_CROSSINGS,
+                                                     ED_HELP_GROUND};
 
 static void show_error(void) {
     MessageBoxW(window, log_text, ED_TITLE, MB_OK | MB_ICONWARNING);
@@ -101,11 +119,13 @@ static void update_status(void) {
     } else {
         wcscpy(text, canvas.tool == TOOL_OBJECTS     ? ED_HINT_SELECT
                      : canvas.tool == TOOL_CROSSINGS ? ED_HINT_CROSSING
-                                                     : ED_HINT_PATH);
+                     : canvas.tool != TOOL_GROUND    ? ED_HINT_PATH
+                     : canvas.ground.copying         ? ED_HINT_COPY
+                                                     : ED_HINT_GROUND);
     }
     SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)text);
     *text = 0;
-    const int cell = canvas_cell_under_mouse(&canvas);
+    const int cell = scene.other_ground ? -1 : canvas_cell_under_mouse(&canvas);
     if (cell >= 0) {
         const int object = document.map.tiles[cell].object;
         object_title(&assets, object, name, NAME_SIZE);
@@ -115,7 +135,9 @@ static void update_status(void) {
     SendMessageW(status, SB_SETTEXTW, 1, (LPARAM)text);
     *text = 0;
     const int selected = canvas_edits_paths(&canvas) ? canvas.path.selected_count : canvas.selected_count;
+    int columns, rows;
     if (selected) format_path(text, 300, ED_STATUS_SELECTED, selected);
+    if (canvas.document && ground_area_size(&canvas, &columns, &rows)) format_path(text, 300, ED_STATUS_SIZE, columns, rows);
     SendMessageW(status, SB_SETTEXTW, 2, (LPARAM)text);
 }
 
@@ -127,6 +149,8 @@ static void update_checks(void) {
         CheckMenuItem(menu, (UINT)(CMD_LAYER + i), canvas.layers[i] ? MF_CHECKED : MF_UNCHECKED);
 }
 
+static void layout(void);
+
 static void update_tool(void) {
     const bool objects = canvas.tool == TOOL_OBJECTS;
     for (int i = 0; i < TOOL_COUNT; i++) {
@@ -136,7 +160,16 @@ static void update_tool(void) {
     palette_show(&palette, objects);
     ShowWindow(search_label, objects ? SW_SHOW : SW_HIDE);
     ShowWindow(help, objects ? SW_HIDE : SW_SHOW);
-    SetWindowTextW(help, TOOL_HELP[canvas.tool]);
+    const bool ground = canvas.tool == TOOL_GROUND;
+    SetWindowTextW(help, ground && canvas.ground.copying ? ED_HELP_COPY : TOOL_HELP[canvas.tool]);
+    for (int i = 0; i < SURFACE_BUTTONS; i++) {
+        const bool used =
+            i == COPY ? canvas.ground.copying : !canvas.ground.copying && canvas.ground.surface == SURFACES[i].surface;
+        ShowWindow(surface_buttons[i], ground ? SW_SHOW : SW_HIDE);
+        SendMessageW(surface_buttons[i], BM_SETCHECK, used ? BST_CHECKED : BST_UNCHECKED, 0);
+    }
+    ShowWindow(city_box, ground && canvas.ground.copying ? SW_SHOW : SW_HIDE);
+    layout();
     update_checks();
     update_status();
 }
@@ -267,7 +300,10 @@ static bool may_discard(void) {
 static void open_level(const char* id) {
     wchar_t wide_id[4];
     HCURSOR cursor = SetCursor(LoadCursor(NULL, IDC_WAIT));
-    if (canvas.document) document_close(&document);
+    if (canvas.document) {
+        ground_close(&canvas);
+        document_close(&document);
+    }
     canvas.document = NULL;
     log_clear();
     if (document_open(&document, &assets, kit_dir, game_dir, id, scene.ground)) {
@@ -363,11 +399,20 @@ static void layout(void) {
     for (int i = 0; i < TOOL_COUNT; i++)
         MoveWindow(tool_buttons[i], x + i % 2 * (button_width + gap), y + i / 2 * (row + scaled(2)), button_width, row,
                    TRUE);
-    y += 2 * (row + scaled(2)) + gap;
+    y += (TOOL_COUNT + 1) / 2 * (row + scaled(2)) + gap;
+    int help_top = y;
+    if (canvas.tool == TOOL_GROUND) {
+        for (int i = 0; i < SURFACE_BUTTONS; i++)
+            MoveWindow(surface_buttons[i], x + i % 2 * (button_width + gap), y + i / 2 * (row + scaled(2)), button_width,
+                       row, TRUE);
+        MoveWindow(city_box, x + button_width + gap, y + SURFACE_BUTTONS / 2 * (row + scaled(2)), button_width, scaled(300),
+                   TRUE);
+        help_top += (SURFACE_BUTTONS + 1) / 2 * (row + scaled(2)) + gap;
+    }
     const int problem_height = scaled(110), problem_top = height - problem_height - gap;
     MoveWindow(problem_list, x, problem_top, width, problem_height, TRUE);
     MoveWindow(problem_title, x, problem_top - row + scaled(4), width, row - scaled(4), TRUE);
-    MoveWindow(help, x, y, width, max(10, problem_top - row - y), TRUE);
+    MoveWindow(help, x, help_top, width, max(10, problem_top - row - help_top), TRUE);
     MoveWindow(palette.group, x, y, width, scaled(300), TRUE);
     y += row + gap;
     MoveWindow(search_label, x, y + scaled(3), scaled(56), row, TRUE);
@@ -402,7 +447,32 @@ static void zoom_by(int steps) {
     if (canvas.document) canvas_zoom(&canvas, steps, (POINT){client.right / 2, client.bottom / 2});
 }
 
+/* Copies from the city chosen in the list. The first entry is the level itself. */
+static void start_copying(void) {
+    const int city = (int)SendMessageW(city_box, CB_GETCURSEL, 0, 0) - 1;
+    if (!ground_use_copying(&canvas, city < 0 ? NULL : CITIES[city]))
+        MessageBoxW(window, ED_NO_GROUND, ED_TITLE, MB_ICONWARNING);
+}
+
+static void on_surface(int index) {
+    if (!ground_prepare(&canvas)) {
+        if (canvas.document) MessageBoxW(window, ED_NO_GROUND, ED_TITLE, MB_ICONWARNING);
+    } else if (index == COPY) {
+        start_copying();
+    } else if (ground_has_surface(&canvas, SURFACES[index].surface)) {
+        ground_use_surface(&canvas, SURFACES[index].surface);
+    } else {
+        MessageBoxW(window, ED_NO_SURFACE, ED_TITLE, MB_ICONINFORMATION);
+    }
+    update_tool();
+    SetFocus(canvas.window);
+}
+
 static void on_command(int id, int code) {
+    if (id >= CMD_SURFACE && id < CMD_SURFACE + SURFACE_BUTTONS) {
+        on_surface(id - CMD_SURFACE);
+        return;
+    }
     if (id >= CMD_LEVEL && id < CMD_LEVEL + level_count) {
         if (may_discard()) open_level(levels[id - CMD_LEVEL]);
         return;
@@ -470,6 +540,16 @@ static void on_command(int id, int code) {
             scene.show_objects = !scene.show_objects;
             redraw_scene();
             break;
+        case ID_CITY:
+            if (code == CBN_SELCHANGE) on_surface(COPY);
+            break;
+        case CMD_PAINT_LANES:
+            if (canvas.document) ground_paint_lanes(&canvas);
+            break;
+        case CMD_FILL:
+            if (canvas.document && MessageBoxW(window, ED_ASK_FILL, ED_TITLE, MB_YESNO | MB_ICONQUESTION) == IDYES)
+                ground_fill(&canvas, SURFACE_PAVEMENT);
+            break;
         case CMD_FLAT:
             canvas_toggle_flat(&canvas);
             update_checks();
@@ -513,8 +593,15 @@ static void create_menu(void) {
     static const struct {
         int id;
         const wchar_t* text;
-    } edit[] = {{CMD_UNDO, ED_MENU_UNDO},     {CMD_REDO, ED_MENU_REDO},     {0, NULL},
-                {CMD_DELETE, ED_MENU_DELETE}, {CMD_ROTATE, ED_MENU_ROTATE}, {CMD_SELECT_NONE, ED_MENU_SELECT_NONE}},
+    } edit[] = {{CMD_UNDO, ED_MENU_UNDO},
+                {CMD_REDO, ED_MENU_REDO},
+                {0, NULL},
+                {CMD_DELETE, ED_MENU_DELETE},
+                {CMD_ROTATE, ED_MENU_ROTATE},
+                {CMD_SELECT_NONE, ED_MENU_SELECT_NONE},
+                {0, NULL},
+                {CMD_PAINT_LANES, ED_MENU_PAINT_LANES},
+                {CMD_FILL, ED_MENU_FILL}},
       view[] = {{CMD_GROUND, ED_MENU_GROUND},
                 {CMD_OBJECTS, ED_MENU_OBJECTS},
                 {CMD_FLAT, ED_MENU_FLAT},
@@ -584,6 +671,17 @@ static void create_window(HINSTANCE instance) {
                                           0, 0, 10, 10, window, (HMENU)(INT_PTR)(CMD_TOOL + i), instance, NULL);
         SendMessageW(tool_buttons[i], WM_SETFONT, (WPARAM)font, TRUE);
     }
+    for (int i = 0; i < SURFACE_BUTTONS; i++) {
+        surface_buttons[i] = CreateWindowExW(0, L"BUTTON", SURFACES[i].name, WS_CHILD | BS_RADIOBUTTON | BS_PUSHLIKE, 0, 0,
+                                             10, 10, window, (HMENU)(INT_PTR)(CMD_SURFACE + i), instance, NULL);
+        SendMessageW(surface_buttons[i], WM_SETFONT, (WPARAM)font, TRUE);
+    }
+    city_box = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 10, 300, window,
+                               (HMENU)(INT_PTR)ID_CITY, instance, NULL);
+    SendMessageW(city_box, WM_SETFONT, (WPARAM)font, TRUE);
+    fill_city_box(city_box, game_dir);
+    SendMessageW(city_box, CB_INSERTSTRING, 0, (LPARAM)ED_COPY_HERE);
+    SendMessageW(city_box, CB_SETCURSEL, 0, 0);
     help = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_NOPREFIX, 0, 0, 10, 10, window, (HMENU)(INT_PTR)ID_HELP,
                            instance, NULL);
     problem_title = CreateWindowExW(0, L"STATIC", ED_PROBLEMS_NONE, WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, window,
@@ -608,6 +706,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_F2, CMD_TOOL + TOOL_FOOTPATHS},
                            {FVIRTKEY, VK_F3, CMD_TOOL + TOOL_LANES},
                            {FVIRTKEY, VK_F4, CMD_TOOL + TOOL_CROSSINGS},
+                           {FVIRTKEY, VK_F5, CMD_TOOL + TOOL_GROUND},
                            {FCONTROL | FVIRTKEY, 'Z', CMD_UNDO},
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
@@ -623,7 +722,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_OEM_PLUS, CMD_ZOOM_IN},
                            {FVIRTKEY, VK_SUBTRACT, CMD_ZOOM_OUT},
                            {FVIRTKEY, VK_OEM_MINUS, CMD_ZOOM_OUT}};
-    return CreateAcceleratorTableW(keys, typing ? 7 : (int)(sizeof keys / sizeof *keys));
+    return CreateAcceleratorTableW(keys, typing ? 8 : (int)(sizeof keys / sizeof *keys));
 }
 
 static int run_window(HINSTANCE instance, int show) {
@@ -636,6 +735,9 @@ static int run_window(HINSTANCE instance, int show) {
     palette.assets = &assets;
     canvas.assets = &assets;
     canvas.scene = &scene;
+    canvas.game_dir = game_dir;
+    canvas.ground.surface = SURFACE_PAVEMENT;
+    canvas.ground.start = canvas.ground.end = -1;
     palette_refill(&palette);
     list_levels();
     update_checks();
@@ -660,7 +762,10 @@ static int run_window(HINSTANCE instance, int show) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    if (canvas.document) document_close(&document);
+    if (canvas.document) {
+        ground_close(&canvas);
+        document_close(&document);
+    }
     scene_destroy(&scene);
     assets_close(&assets);
     return 0;
@@ -757,6 +862,59 @@ static bool check_footprints(const Map* map) {
     return buildings > 50 && inside * 100 < points;
 }
 
+/* Paints ground, saves it, and takes everything back. The colours must survive exactly. */
+static bool check_ground(const char* city) {
+    GroundSource source;
+    if (!source_open(&source, &assets, game_dir, city)) return false;
+    const Map* map = &source.map;
+    const size_t cells = (size_t)map->columns * map->rows, pixels = GROUND_WIDTH * GROUND_HEIGHT;
+    uint32_t *picture = malloc(pixels * sizeof *picture), *decoded = malloc(pixels * sizeof *decoded);
+    uint8_t* surfaces = malloc(cells);
+    bool *marked = calloc(cells, sizeof *marked), *lanes = calloc(cells, sizeof *lanes);
+    memcpy(picture, source.pixels, pixels * sizeof *picture);
+    memcpy(surfaces, source.surfaces, cells);
+
+    /* most lanes run on roads */
+    int on_lanes = 0, on_roads = 0;
+    network_mark_cells(map, CAR_LANES, lanes);
+    for (int i = 0; i < source.cell_count; i++) {
+        const int cell = source.cells[i];
+        if (!lanes[cell] || surfaces[cell] == SURFACE_CROSSING) continue;
+        on_lanes++;
+        on_roads += surfaces[cell] == SURFACE_ROAD;
+    }
+    bool ok = on_lanes > 100 && on_roads * 10 > on_lanes * 9;
+
+    const int middle = map->rows / 2 * map->columns + map->columns / 2;
+    for (int row = -6; row <= 6; row++)
+        for (int column = -6; column <= 6; column++) marked[middle + row * map->columns + column] = true;
+    GroundEdit edit;
+    ground_edit_begin(&edit, map, picture, surfaces);
+    ground_paint(&edit, &source, marked, SURFACE_PAVEMENT);
+    memset(marked, false, cells * sizeof *marked);
+    for (int row = -6; row <= 6; row++) marked[middle + row * map->columns] = marked[middle + row * map->columns + 1] = true;
+    ground_paint(&edit, &source, marked, SURFACE_ROAD);
+    GroundChange change = ground_edit_end(&edit);
+    ok = ok && surfaces[middle] == SURFACE_ROAD && surfaces[middle + 3] == SURFACE_PAVEMENT && change.count > 0;
+    Buffer file;
+    ok = ok && ground_encode(picture, &file);
+    if (ok) {
+        ok = ground_decode(&file, decoded) && memcmp(decoded, picture, pixels * sizeof *picture) == 0;
+        buffer_free(&file);
+    }
+    ground_change_swap(&change, picture, surfaces);
+    ok =
+        ok && memcmp(picture, source.pixels, pixels * sizeof *picture) == 0 && memcmp(surfaces, source.surfaces, cells) == 0;
+    ground_change_free(&change);
+    free(picture);
+    free(decoded);
+    free(surfaces);
+    free(marked);
+    free(lanes);
+    source_close(&source);
+    return ok;
+}
+
 static bool check_city(const char* city) {
     wchar_t path[PATH_CAP];
     Buffer file, first = {NULL, 0}, second = {NULL, 0};
@@ -787,7 +945,7 @@ static bool check_city(const char* city) {
 static int check_all_cities(void) {
     if (!assets_open(&assets, game_dir)) return 1;
     int failures = 0;
-    for (int i = 0; i < CITY_COUNT; i++) failures += !check_city(CITIES[i]);
+    for (int i = 0; i < CITY_COUNT; i++) failures += !check_city(CITIES[i]) || !check_ground(CITIES[i]);
     assets_close(&assets);
     return failures;
 }

@@ -96,6 +96,20 @@
 #define ED_TOOL_FOOTPATHS L"Gehwege"
 #define ED_TOOL_LANES L"Fahrspuren"
 #define ED_TOOL_CROSSINGS L"Zebrastreifen"
+#define ED_TOOL_GROUND L"Boden"
+#define ED_SURFACE_PAVEMENT L"Gehweg"
+#define ED_SURFACE_ROAD L"Straße"
+#define ED_SURFACE_GRASS L"Wiese"
+#define ED_SURFACE_PARK_PATH L"Parkweg"
+#define ED_SURFACE_COPY L"Kopieren"
+#define ED_COPY_HERE L"aus dieser Karte"
+#define ED_MENU_PAINT_LANES L"&Straßen unter alle Fahrspuren malen"
+#define ED_MENU_FILL L"&Ganzen Boden zu Gehweg machen"
+#define ED_ASK_FILL                                                                                                   \
+    L"Der ganze Boden wird zu Gehweg, auch Straßen, Wiesen und Wasser. Objekte, Gehwege und Fahrspuren bleiben.\n\n" \
+    L"Das lässt sich rückgängig machen. Fortfahren?"
+#define ED_NO_SURFACE L"In der Vorlage-Stadt gibt es dafür kein Muster. Kopieren Sie es aus einer anderen Stadt."
+#define ED_NO_GROUND L"Der Boden der Vorlage-Stadt konnte nicht geladen werden."
 #define ED_MENU_VIEW L"&Ansicht"
 #define ED_MENU_GROUND L"&Boden\t1"
 #define ED_MENU_OBJECTS L"&Objekte\t2"
@@ -126,7 +140,14 @@
     L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nR: Richtung umkehren\nEntf: löschen\nG: Gebäude zeigen"
 #define ED_HELP_CROSSINGS                                                                                           \
     L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen. Hier warten Autos und Fußgänger aufeinander.\n\n" \
-    L"Das Bild auf der Straße gehört zum Boden und ändert sich nicht mit."
+    L"Auf Straßen ändert sich das Bild mit."
+#define ED_HELP_GROUND                                                                           \
+    L"Ziehen Sie eine Fläche auf. Bordsteine, Ecken und Mittellinien entstehen von selbst.\n\n" \
+    L"Damit Autos und Leute sich dort bewegen, zeichnen Sie Fahrspuren und Gehwege.\n\n"         \
+    L"G: Gebäude zeigen"
+#define ED_HELP_COPY                                                                                             \
+    L"Ziehen Sie eine Fläche auf und klicken Sie dann, wo sie hin soll. Rechtsklick: neue Fläche wählen.\n\n" \
+    L"So kommen auch Brücken, Wasser und Schatten auf die Karte."
 #define ED_PROBLEMS_NONE L"Prüfung: alles in Ordnung"
 #define ED_PROBLEMS_ONE L"Prüfung: 1 Hinweis"
 #define ED_PROBLEMS L"Prüfung: %d Hinweise"
@@ -142,6 +163,9 @@
 #define ED_SAVED_SEVERE L"Gespeichert. Mit dieser Karte bleibt das Spiel aber beim Laden hängen:\n\n%ls"
 #define ED_HINT_SELECT L"Klicken: auswählen   Ziehen: verschieben   Rechte Maustaste: Karte bewegen   Mausrad: Zoom"
 #define ED_HINT_PATH L"Klicken: Punkt setzen oder auswählen   Rechtsklick: fertig   Rechts ziehen: Karte bewegen"
+#define ED_HINT_GROUND L"Ziehen: Fläche malen   Rechts ziehen: Karte bewegen   Mausrad: Zoom"
+#define ED_HINT_COPY L"Ziehen: Fläche wählen   Klicken: einsetzen   Rechtsklick: andere Fläche"
+#define ED_STATUS_SIZE L"%d x %d Felder"
 #define ED_HINT_CROSSING L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen"
 #define ED_HINT_PLACE L"Klicken: %ls setzen   R: drehen   Esc: fertig"
 #define ED_STATUS_CELL L"Feld %d, %d   %ls"

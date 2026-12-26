@@ -141,12 +141,13 @@ void scene_draw(Scene* scene, const Map* map, Assets* assets, const RECT* area) 
     GdiFlush();
     for (int y = clip.top; y < clip.bottom; y++) {
         const int start = y * GROUND_WIDTH + clip.left, length = clip.right - clip.left;
-        if (scene->show_ground)
-            memcpy(scene->pixels + start, scene->ground + start, (size_t)length * sizeof *scene->pixels);
+        if (scene->show_ground || scene->other_ground)
+            memcpy(scene->pixels + start, (scene->other_ground ? scene->other_ground : scene->ground) + start,
+                   (size_t)length * sizeof *scene->pixels);
         else
             for (int i = 0; i < length; i++) scene->pixels[start + i] = EMPTY_COLOUR;
     }
-    if (!scene->show_objects) return;
+    if (!scene->show_objects || scene->other_ground) return;
     for (int step = 0; step < order_length(map); step++) {
         const int cell = cell_in_order(map, step);
         if (cell < 0 || map->tiles[cell].object == NO_OBJECT) continue;

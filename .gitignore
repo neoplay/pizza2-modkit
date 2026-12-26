@@ -12,3 +12,4 @@ __pycache__/
 *.ldf
 pizza2*.exe
 /game/
+*.sfc

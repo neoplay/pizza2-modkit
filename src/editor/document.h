@@ -1,9 +1,10 @@
 /* The level being edited: levels\<id>.txt with its map levels\<id>.iso and, optionally, a ground picture of its own,
-   levels\<id>.tga. What is missing comes from the base city. */
+   levels\<id>.tga, with a list of its surfaces, levels\<id>.sfc. What is missing comes from the base city. */
 #ifndef DOCUMENT_H
 #define DOCUMENT_H
 
 #include "assets.h"
+#include "ground.h"
 #include "map.h"
 
 #define TITLE_SIZE 64
@@ -18,12 +19,16 @@ typedef struct {
     int count;
     int kind;        /* of the network that the step changed, or -1 */
     Network network; /* its other state: the one before the step, or after it once it was taken back */
-} Step;              /* what one undo takes back */
+    GroundChange ground;
+} Step; /* what one undo takes back */
 
 typedef struct {
     char id[4], base[4];
     char title[TITLE_SIZE]; /* UTF-8 */
     Map map;
+    uint32_t* ground;  /* the picture, belongs to the scene */
+    uint8_t* surfaces; /* one Surface per cell, or NULL until document_find_surfaces */
+    bool own_ground;   /* the level does not use the picture of the base city any more */
     Step* history;
     int history_count, history_position;
     int saved_position; /* -1 if the saved state cannot be reached any more */
@@ -43,6 +48,12 @@ void document_apply(Document* document, Change* changes, int count);
 
 /* Replaces a network as one step and takes over its memory. */
 void document_apply_network(Document* document, int kind, Network network);
+
+/* Fills `surfaces`. `source` is the base city. */
+void document_find_surfaces(Document* document, const GroundSource* source);
+
+/* Records a change of the ground, which was made already, together with changes of tiles. Takes over its memory. */
+void document_apply_ground(Document* document, GroundChange ground, Change* changes, int count);
 
 /* Return the step that was taken back or repeated, or NULL. */
 const Step* document_undo(Document* document);
