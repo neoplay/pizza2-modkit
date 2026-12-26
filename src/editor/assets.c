@@ -75,10 +75,12 @@ void assets_close(Assets* assets) {
     memset(assets, 0, sizeof *assets);
 }
 
+bool is_sight(int object) { return object >= 2152 && object <= 2173; } /* type 11 in the table at 0x566698 */
+
 ObjectClass assets_class(const Assets* assets, int object) {
     const char* name = assets->objects.names[object];
     if (_strnicmp(name, "B_", 2) == 0) return CLASS_PLANT;
-    const bool building = _strnicmp(name, "H_", 2) == 0 || _strnicmp(name, "W_", 2) == 0 || _strnicmp(name, "S_", 2) == 0;
+    const bool building = _strnicmp(name, "H_", 2) == 0 || _strnicmp(name, "W_", 2) == 0 || is_sight(object);
     return building ? CLASS_BUILDING : CLASS_OTHER;
 }
 

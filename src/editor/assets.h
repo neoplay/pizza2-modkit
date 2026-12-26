@@ -35,6 +35,9 @@ void assets_close(Assets* assets);
 typedef enum { CLASS_BUILDING, CLASS_PLANT, CLASS_OTHER } ObjectClass;
 ObjectClass assets_class(const Assets* assets, int object);
 
+/* The landmarks of the cities. Other objects that start with S_ are signs. */
+bool is_sight(int object);
+
 /* NULL if the object has no picture. */
 const Sprite* assets_sprite(Assets* assets, int object);
 

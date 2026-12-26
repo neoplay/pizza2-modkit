@@ -6,18 +6,30 @@
 #include "../messages.h"
 #include "canvas.h"
 
-enum { GROUP_FUNCTION, GROUP_HOMES, GROUP_PLANTS, GROUP_LIGHTS, GROUP_SIGHTS, GROUP_OTHER, GROUP_CITY, GROUP_ALL };
+enum {
+    GROUP_FUNCTION,
+    GROUP_HOMES,
+    GROUP_PLANTS,
+    GROUP_LIGHTS,
+    GROUP_SIGHTS,
+    GROUP_SIGNS,
+    GROUP_OTHER,
+    GROUP_CITY,
+    GROUP_ALL
+};
 
-static const wchar_t* const GROUPS[] = {ED_GROUP_FUNCTION, ED_GROUP_HOMES, ED_GROUP_PLANTS, ED_GROUP_LIGHTS,
-                                        ED_GROUP_SIGHTS,   ED_GROUP_OTHER, ED_GROUP_CITY,   ED_GROUP_ALL};
+static const wchar_t* const GROUPS[] = {ED_GROUP_FUNCTION, ED_GROUP_HOMES, ED_GROUP_PLANTS, ED_GROUP_LIGHTS, ED_GROUP_SIGHTS,
+                                        ED_GROUP_SIGNS,    ED_GROUP_OTHER, ED_GROUP_CITY,   ED_GROUP_ALL};
 
 static const struct {
     const char* prefix;
     int group;
 } PREFIXES[] = {{"H_", GROUP_FUNCTION},    {"W_", GROUP_HOMES},     {"B_", GROUP_PLANTS},
-                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGHTS}};
+                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGNS}};
 
-static int group_of(const char* name) {
+static int group_of(const Assets* assets, int object) {
+    const char* name = assets->objects.names[object];
+    if (is_sight(object)) return GROUP_SIGHTS;
     for (size_t i = 0; i < sizeof PREFIXES / sizeof *PREFIXES; i++)
         if (_strnicmp(name, PREFIXES[i].prefix, strlen(PREFIXES[i].prefix)) == 0) return PREFIXES[i].group;
     return GROUP_OTHER;
@@ -55,10 +67,17 @@ void palette_show(const Palette* palette, bool visible) {
     ShowWindow(palette->list, show);
 }
 
+void palette_find(Palette* palette, const wchar_t* search) {
+    if (!search) SendMessageW(palette->group, CB_SETCURSEL, GROUP_SIGHTS, 0);
+    SetWindowTextW(palette->search, search ? search : L"");
+    palette_refill(palette);
+}
+
 static bool matches(const char* name, const char* search) {
     char upper[NAME_SIZE];
     strcpy(upper, name);
     _strupr(upper);
+    if (*search && search[1] == '_') return strncmp(upper, search, strlen(search)) == 0; /* such as "H_" */
     return strstr(upper, search) != NULL;
 }
 
@@ -74,10 +93,11 @@ void palette_refill(Palette* palette) {
     SendMessageW(palette->list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < palette->assets->objects.count; i++) {
         const char* name = palette->assets->objects.names[i];
-        const bool wanted = group == GROUP_ALL     ? true
-                            : group == GROUP_CITY  ? palette->assets->used_in_cities[i]
-                            : group == GROUP_OTHER ? palette->assets->used_in_cities[i] && group_of(name) == GROUP_OTHER
-                                                   : group_of(name) == group;
+        const bool wanted = group == GROUP_ALL    ? true
+                            : group == GROUP_CITY ? palette->assets->used_in_cities[i]
+                            : group == GROUP_OTHER
+                                ? palette->assets->used_in_cities[i] && group_of(palette->assets, i) == GROUP_OTHER
+                                : group_of(palette->assets, i) == group;
         if (wanted && matches(name, search)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
     }
     SendMessageW(palette->list, WM_SETREDRAW, TRUE, 0);

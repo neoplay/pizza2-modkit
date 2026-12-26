@@ -1,6 +1,7 @@
 #include "check.h"
 
 #include "network.h"
+#include "surface.h"
 
 #include <limits.h>
 #include <math.h>
@@ -15,7 +16,7 @@ typedef struct {
 } List;
 
 static void report(List* list, ProblemKind kind, int network, int cell, int value) {
-    if (list->count < MAX_PROBLEMS) list->items[list->count++] = (Problem){kind, network, cell, value};
+    if (list->count < MAX_PROBLEMS) list->items[list->count++] = (Problem){kind, network, cell, value, 0};
 }
 
 bool problem_is_severe(const Problem* problem) { return problem->kind <= PROBLEM_NO_FOOTPATH; }
@@ -90,29 +91,83 @@ static bool is_building(int object) {
     return false;
 }
 
-/* When a level starts, people are put into homes, a tourist into a hotel, and others into the city hall and the prison.
-   Without such a building the game crashes. Large buildings consist of several objects, only the first of them counts. */
-static bool is_needed(int object, Needed needed) {
-    switch (needed) {
-        case NEEDED_HOME: /* all homes but W_KLASS_E, which are parts of others */
-            return object >= 2174 && object <= 2317 && !(object >= 2298 && object <= 2301);
-        case NEEDED_HOTEL:
-            return object >= 2373 && object <= 2376;
-        case NEEDED_CITY_HALL: /* H_STADTVERA */
-            return object == 2445 || object == 2448 || object == 2451 || object == 2454;
-        case NEEDED_PRISON: /* H_KNASTA */
-            return object == 2360 || object == 2363 || object == 2366 || object == 2370;
-        default:
-            return false;
+/* Objects of each kind. Large buildings consist of several objects, only the one listed in the game's table at 0x564fb4
+   counts, for example H_STADTVERA. */
+enum { MAX_RANGES = 8 };
+static const struct {
+    int wanted;
+    struct {
+        int first, last;
+    } ranges[MAX_RANGES];
+} KINDS[KIND_COUNT] = {
+    [KIND_HOME] = {20, {{2174, 2297}, {2302, 2317}}},
+    [KIND_HOTEL] = {1, {{2373, 2376}}},
+    [KIND_CITY_HALL] = {1, {{2445, 2445}, {2448, 2448}, {2451, 2451}, {2454, 2454}}},
+    [KIND_PRISON] = {1, {{2360, 2360}, {2363, 2363}, {2366, 2366}, {2370, 2370}}},
+    [KIND_STATION] = {1, {{2318, 2318}, {2322, 2322}, {2327, 2327}, {2332, 2332}}},
+    [KIND_STADIUM] = {1, {{2433, 2433}, {2436, 2436}, {2439, 2439}, {2442, 2442}}},
+    [KIND_SHOP] = {1, {{2377, 2380}}},
+    [KIND_SCHOOL] = {1, {{2429, 2432}}},
+    [KIND_UNIVERSITY] = {1, {{2463, 2466}}},
+    [KIND_OFFICE] = {1, {{2340, 2343}}},
+    [KIND_FACTORY] = {1, {{2356, 2359}}},
+    [KIND_BANK] = {1, {{2336, 2339}}},
+    [KIND_CINEMA] = {1, {{2381, 2384}}},
+    [KIND_PUB] = {1, {{2389, 2392}}},
+    [KIND_OPERA] = {1, {{2413, 2416}}},
+    [KIND_RESTAURANT] = {1, {{2124, 2127}}},
+    [KIND_SUPPLIER] = {5, {{2393, 2412}}},
+    [KIND_STOREHOUSE] = {1, {{2112, 2115}}},
+    [KIND_SIGHT] = {1, {{2152, 2152}, {2156, 2157}, {2159, 2159}, {2161, 2162}, {2165, 2166}, {2168, 2168}, {2171, 2171}}},
+    [KIND_CHURCH] = {1, {{2385, 2388}}},
+    [KIND_PARK] = {1, {{2417, 2420}}},
+    [KIND_PLAYGROUND] = {1, {{1789, 1792}}},
+    [KIND_SUBWAY] = {2, {{2457, 2460}}},
+};
+
+int building_wanted(BuildingKind kind) { return KINDS[kind].wanted; }
+
+static int count_buildings(const Map* map, BuildingKind kind) {
+    int count = 0;
+    for (int cell = 0; cell < map->columns * map->rows; cell++) {
+        const int object = map->tiles[cell].object;
+        for (int i = 0; object > 0 && i < MAX_RANGES; i++)
+            count += object >= KINDS[kind].ranges[i].first && object <= KINDS[kind].ranges[i].last;
+    }
+    return count;
+}
+
+/* People start in homes, hotels, the city hall and the prison, and leave the city at the station; events take place in the
+   stadium. Every few days the game rebuilds something and copies an existing building of the kind that it wants. It never
+   checks whether there is one. */
+static void check_kinds(const Map* map, List* list) {
+    for (int kind = 0; kind < KIND_COUNT; kind++) {
+        const int count = count_buildings(map, kind);
+        if (kind < REQUIRED_KINDS && count == 0)
+            report(list, PROBLEM_MISSING, NETWORK_COUNT, -1, kind);
+        else if (count < KINDS[kind].wanted && (kind == KIND_HOME || kind >= REQUIRED_KINDS)) {
+            report(list, PROBLEM_TOO_FEW, NETWORK_COUNT, -1, kind);
+            if (list->count > 0) list->items[list->count - 1].amount = count;
+        }
     }
 }
 
-static void check_needed(const Map* map, List* list) {
-    for (int needed = 0; needed < NEEDED_COUNT; needed++) {
-        int count = 0;
-        for (int cell = 0; cell < map->columns * map->rows; cell++) count += is_needed(map->tiles[cell].object, needed);
-        if (count == 0) report(list, PROBLEM_MISSING, NETWORK_COUNT, -1, needed);
+/* People ignore the traffic where a footpath meets a lane without a zebra crossing. One of the cities has such a cell. */
+enum { CROSSINGS_TOLERATED = 2 };
+
+static void check_crossings(const Map* map, List* list) {
+    const size_t cells = (size_t)map->columns * map->rows;
+    bool *paths = calloc(cells, sizeof *paths), *lanes = calloc(cells, sizeof *lanes);
+    int count = 0, first = -1;
+    network_mark_cells(map, FOOTPATHS, paths);
+    network_mark_cells(map, CAR_LANES, lanes);
+    for (int cell = 0; cell < (int)cells; cell++) {
+        if (!paths[cell] || !lanes[cell] || map->tiles[cell].crossing) continue;
+        if (count++ == 0) first = cell;
     }
+    if (count > CROSSINGS_TOLERATED) report(list, PROBLEM_NO_CROSSING, FOOTPATHS, first, count);
+    free(paths);
+    free(lanes);
 }
 
 /* The game looks up to 800 pixels far, but not from exactly the same point. The cities need 320 at most. */
@@ -219,13 +274,16 @@ static void check_ways(const Network* network, int kind, List* list) {
 }
 
 static int by_severity(const void* a, const void* b) {
-    return (int)((const Problem*)a)->kind - (int)((const Problem*)b)->kind;
+    const Problem *x = a, *y = b;
+    if (x->kind != y->kind) return (int)x->kind - (int)y->kind;
+    return x->value != y->value && x->network == NETWORK_COUNT && x->cell < 0 ? x->value - y->value : x->cell - y->cell;
 }
 
 int check_map(const Map* map, Problem problems[MAX_PROBLEMS]) {
     List list = {problems, 0};
     check_car_places(map, &list);
-    check_needed(map, &list);
+    check_kinds(map, &list);
+    check_crossings(map, &list);
     check_buildings(map, &list);
     check_ways(&map->networks[CAR_LANES], CAR_LANES, &list);
     check_ways(&map->networks[FOOTPATHS], FOOTPATHS, &list);

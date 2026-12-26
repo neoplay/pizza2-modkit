@@ -177,8 +177,34 @@ static void update_tool(void) {
 
 /* ---- problems ---- */
 
-static const wchar_t* const NEEDED_NAMES[NEEDED_COUNT] = {ED_NEEDED_HOME, ED_NEEDED_HOTEL, ED_NEEDED_CITY_HALL,
-                                                          ED_NEEDED_PRISON};
+/* Names of the kinds of buildings, and what finds them in the list of objects. */
+static const struct {
+    const wchar_t *name, *search;
+} KIND_TEXTS[KIND_COUNT] = {
+    [KIND_HOME] = {ED_KIND_HOME, L"W_"},
+    [KIND_HOTEL] = {ED_KIND_HOTEL, L"H_HOTEL"},
+    [KIND_CITY_HALL] = {ED_KIND_CITY_HALL, L"H_STADTVER"},
+    [KIND_PRISON] = {ED_KIND_PRISON, L"H_KNAST"},
+    [KIND_STATION] = {ED_KIND_STATION, L"H_BAHNHOF"},
+    [KIND_STADIUM] = {ED_KIND_STADIUM, L"H_STADION"},
+    [KIND_SHOP] = {ED_KIND_SHOP, L"H_KAUFHAUS"},
+    [KIND_SCHOOL] = {ED_KIND_SCHOOL, L"H_SCHULE"},
+    [KIND_UNIVERSITY] = {ED_KIND_UNIVERSITY, L"H_UNI"},
+    [KIND_OFFICE] = {ED_KIND_OFFICE, L"H_BUERO"},
+    [KIND_FACTORY] = {ED_KIND_FACTORY, L"H_FABRIK"},
+    [KIND_BANK] = {ED_KIND_BANK, L"H_BANK"},
+    [KIND_CINEMA] = {ED_KIND_CINEMA, L"H_KINO"},
+    [KIND_PUB] = {ED_KIND_PUB, L"H_KNEIPE"},
+    [KIND_OPERA] = {ED_KIND_OPERA, L"H_OPER"},
+    [KIND_RESTAURANT] = {ED_KIND_RESTAURANT, L"H_LEERPIZZ"},
+    [KIND_SUPPLIER] = {ED_KIND_SUPPLIER, L"H_LIEFERANT"},
+    [KIND_STOREHOUSE] = {ED_KIND_STOREHOUSE, L"H_LAGERLE"},
+    [KIND_SIGHT] = {ED_KIND_SIGHT, NULL},
+    [KIND_CHURCH] = {ED_KIND_CHURCH, L"H_KIRCHE"},
+    [KIND_PARK] = {ED_KIND_PARK, L"H_PAVILLON"},
+    [KIND_PLAYGROUND] = {ED_KIND_PLAYGROUND, L"KLETTERHAUS"},
+    [KIND_SUBWAY] = {ED_KIND_SUBWAY, L"H_UBAHN"},
+};
 
 static void describe_problem(const Problem* problem, wchar_t* text, size_t capacity) {
     wchar_t name[NAME_SIZE];
@@ -188,7 +214,18 @@ static void describe_problem(const Problem* problem, wchar_t* text, size_t capac
             format_path(text, capacity, ED_PROBLEM_FEW_LANES, problem->value);
             break;
         case PROBLEM_MISSING:
-            format_path(text, capacity, ED_PROBLEM_MISSING, NEEDED_NAMES[problem->value]);
+            format_path(text, capacity, ED_PROBLEM_MISSING, KIND_TEXTS[problem->value].name);
+            break;
+        case PROBLEM_TOO_FEW:
+            if (building_wanted(problem->value) == 1)
+                format_path(text, capacity, ED_PROBLEM_MISSING, KIND_TEXTS[problem->value].name);
+            else
+                format_path(text, capacity, ED_PROBLEM_TOO_FEW,
+                            problem->value == KIND_HOME ? ED_KIND_HOMES : KIND_TEXTS[problem->value].name, problem->amount,
+                            building_wanted(problem->value));
+            break;
+        case PROBLEM_NO_CROSSING:
+            format_path(text, capacity, ED_PROBLEM_NO_CROSSING, problem->value);
             break;
         case PROBLEM_NO_FOOTPATH:
             object_title(&assets, problem->value, name, NAME_SIZE);
@@ -206,41 +243,56 @@ static void describe_problem(const Problem* problem, wchar_t* text, size_t capac
     }
 }
 
+/* Each row of the list knows its problem. Headings have -1. */
+static void add_problem_row(const wchar_t* text, int index) {
+    const LRESULT row = SendMessageW(problem_list, LB_ADDSTRING, 0, (LPARAM)text);
+    SendMessageW(problem_list, LB_SETITEMDATA, (WPARAM)row, index);
+}
+
 static void find_problems(void) {
-    wchar_t text[120];
+    wchar_t text[120], row[130];
+    int severe = 0;
     KillTimer(window, TIMER_CHECK);
     problem_count = canvas.document ? check_map(&document.map, problems) : 0;
+    while (severe < problem_count && problem_is_severe(&problems[severe])) severe++;
     SendMessageW(problem_list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(problem_list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < problem_count; i++) {
+        if (i == 0 && severe > 0) add_problem_row(ED_PROBLEMS_REQUIRED, -1);
+        if (i == severe) add_problem_row(ED_PROBLEMS_OPTIONAL, -1);
         describe_problem(&problems[i], text, 120);
-        SendMessageW(problem_list, LB_ADDSTRING, 0, (LPARAM)text);
+        format_path(row, 130, L"   %ls", text);
+        add_problem_row(row, i);
     }
     SendMessageW(problem_list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(problem_list, NULL, TRUE);
-    format_path(text, 120,
-                problem_count > 1    ? ED_PROBLEMS
-                : problem_count == 1 ? ED_PROBLEMS_ONE
-                                     : ED_PROBLEMS_NONE,
-                problem_count);
+    format_path(text, 120, problem_count ? ED_PROBLEMS : ED_PROBLEMS_NONE, severe, problem_count - severe);
     SetWindowTextW(problem_title, text);
 }
 
-/* Returns false if there is nothing that hangs the game. */
-static bool describe_severe_problem(wchar_t* text, size_t capacity) {
+/* Lists everything that makes the game crash or hang. Returns false if there is nothing. */
+static bool describe_severe_problems(wchar_t* text, size_t capacity) {
+    enum { MOST = 16 };
+    wchar_t line[120];
+    size_t length = 0;
+    *text = 0;
     find_problems();
-    if (problem_count == 0 || !problem_is_severe(&problems[0])) return false;
-    describe_problem(&problems[0], text, capacity);
-    return true;
+    for (int i = 0; i < problem_count && problem_is_severe(&problems[i]); i++) {
+        describe_problem(&problems[i], line, 120);
+        if (i == MOST) wcscpy(line, L"...");
+        if (length + wcslen(line) + 2 > capacity) break;
+        length += (size_t)swprintf(text + length, capacity - length, L"%ls\n", line);
+        if (i == MOST) break;
+    }
+    return length > 0;
 }
 
 static void show_problem(int index) {
-    static const wchar_t* const searches[NEEDED_COUNT] = {L"W_", L"H_HOTEL", L"H_STADTVERA", L"H_KNASTA"};
     if (index < 0 || index >= problem_count) return;
-    if (problems[index].kind == PROBLEM_MISSING) { /* offers what is missing */
+    if (problems[index].kind == PROBLEM_MISSING || problems[index].kind == PROBLEM_TOO_FEW) { /* offers what is missing */
         canvas_set_tool(&canvas, TOOL_OBJECTS);
         update_tool();
-        SetWindowTextW(palette.search, searches[problems[index].value]);
+        palette_find(&palette, KIND_TEXTS[problems[index].value].search);
         return;
     }
     if (problems[index].cell < 0) return;
@@ -310,9 +362,9 @@ static bool save_level(void) {
 }
 
 static void save_and_warn(void) {
-    wchar_t problem[120], text[400];
-    if (!canvas.document || !save_level() || !describe_severe_problem(problem, 120)) return;
-    format_path(text, 400, ED_SAVED_SEVERE, problem);
+    wchar_t problem[1000], text[1400];
+    if (!canvas.document || !save_level() || !describe_severe_problems(problem, 1000)) return;
+    format_path(text, 1400, ED_SAVED_SEVERE, problem);
     MessageBoxW(window, text, ED_TITLE, MB_OK | MB_ICONWARNING);
 }
 
@@ -366,10 +418,10 @@ static void new_level(void) {
 }
 
 static void start_modkit(void) {
-    wchar_t path[PATH_CAP], problem[120], text[400];
+    wchar_t path[PATH_CAP], problem[1000], text[1400];
     if (!save_level()) return;
-    if (canvas.document && describe_severe_problem(problem, 120)) {
-        format_path(text, 400, ED_SEVERE, problem);
+    if (canvas.document && describe_severe_problems(problem, 1000)) {
+        format_path(text, 1400, ED_SEVERE, problem);
         if (MessageBoxW(window, text, ED_TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;
     }
     format_path(path, PATH_CAP, L"%ls\\" MODKIT_EXE, kit_dir);
@@ -444,7 +496,7 @@ static void layout(void) {
                    TRUE);
         help_top += (SURFACE_BUTTONS + 1) / 2 * (row + scaled(2)) + gap;
     }
-    const int problem_height = scaled(110), problem_top = height - problem_height - gap;
+    const int problem_height = max(scaled(110), height / 4), problem_top = height - problem_height - gap;
     MoveWindow(problem_list, x, problem_top, width, problem_height, TRUE);
     MoveWindow(problem_title, x, problem_top - row + scaled(4), width, row - scaled(4), TRUE);
     MoveWindow(help, x, help_top, width, max(10, problem_top - row - help_top), TRUE);
@@ -526,7 +578,10 @@ static void on_command(int id, int code) {
     }
     switch (id) {
         case ID_PROBLEMS:
-            if (code == LBN_SELCHANGE) show_problem((int)SendMessageW(problem_list, LB_GETCURSEL, 0, 0));
+            if (code == LBN_SELCHANGE) {
+                const LRESULT row = SendMessageW(problem_list, LB_GETCURSEL, 0, 0);
+                show_problem((int)SendMessageW(problem_list, LB_GETITEMDATA, (WPARAM)row, 0));
+            }
             break;
         case ID_CANVAS:
             on_canvas(code);
@@ -855,7 +910,8 @@ static bool check_editing(Map* map) {
     Map bare = edited.map;
     bare.tiles = malloc((size_t)bare.columns * bare.rows * sizeof *bare.tiles);
     for (int cell = 0; cell < bare.columns * bare.rows; cell++) bare.tiles[cell] = (Tile){NO_OBJECT, false};
-    ok = ok && check_map(&bare, problems) == NEEDED_COUNT && problem_is_severe(&problems[NEEDED_COUNT - 1]);
+    ok = ok && check_map(&bare, problems) >= KIND_COUNT && problem_is_severe(&problems[REQUIRED_KINDS - 1]) &&
+         !problem_is_severe(&problems[REQUIRED_KINDS]);
     free(bare.tiles);
     *map = edited.map; /* the networks may have moved */
     memset(&edited.map, 0, sizeof edited.map);

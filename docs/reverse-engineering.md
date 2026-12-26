@@ -158,10 +158,21 @@ wrong slopes). From its code and the ten cities, all confirmed with changed maps
 - `sub_54a630` looks for a footpath in a straight line from every building, in the direction it faces first and then in the
   others, up to 800 pixels far, and inserts a node there. Without any footpath in reach it never ends. The object numbers
   that count as buildings are in the table at `0x566698` (type, first, last).
-- A level needs a home, a hotel, the city hall and a prison: `sub_448260` puts people there when a level starts (`sub_411aa0`)
-  and crashes if `sub_414530` finds no building of that kind. Tested by removing kinds of buildings from Berlin; with only these
-  four the game runs. Of buildings made of several objects only the one in the table at `0x564fb4` (object, x, y, direction)
-  counts, for example `H_STADTVERA` and `H_KNASTA`.
+- Fifteen kinds of buildings must exist, or the game crashes or hangs. `sub_414530` picks a building of a kind and returns
+  NULL if there is none, which the following uses do not check:
+  - At the start `sub_411aa0` creates people whose place is a home, a hotel, the city hall or the prison.
+  - Every 48 to 192 hours people leave by the station (`sub_42c5c0`). Events send people to the stadium (`sub_44c3d0`).
+  - Every 24 to 96 hours `sub_417b60` rebuilds something. `sub_4178f0` returns a kind that is below its minimum (pubs 5,
+    department stores 6, offices 4, factories 4, schools 3, universities 4, banks 4, hotels 4, cinemas 3, homes 20, opera 1),
+    and an existing building of that kind is the model. If there is none, one branch crashes and the other searches forever.
+
+  All of this was tested with stripped maps, the later events with a copy of the program that triggers them every hour. A
+  city with only these fifteen kinds survives them. Of buildings made of several objects only the one in the table at
+  `0x564fb4` (object, x, y, direction) counts, for example `H_STADTVERA` and `H_KNASTA`.
+- Not needed, but used: empty restaurants and storehouses can be rented (others have to be built), errand boys buy at the
+  nearest department store until a storehouse has a supplier, and each group of citizens has its own places to go
+  (`sub_449f80`): among others sights, churches, parks (`H_PAVILLON`) and playgrounds (`KLETTERHAUS`). They stay at home if
+  a kind is missing. All cities have five suppliers.
 - `sub_547ec0` finds ways. It has room for 6000 nodes (from the code, not tested). Its "tempstack exceeded" at 400 nodes is
   harmless; a way of 717 nodes works.
 
