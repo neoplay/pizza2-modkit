@@ -125,8 +125,8 @@ people and cars move. All values are little endian, 32 bits unless noted, and -1
 
 - Header, 32 bytes: version 16, 0 = names follow object numbers, cell size (64x32 in cities, 16x8 in restaurants), size of
   the visible area, columns, rows.
-- Start view x, y; four scroll limits (recalculated); 1, 1, 0, 0; 1; 1 = has a background; its name (30 bytes); 6 bytes that
-  do not matter.
+- Start view x, y (ignored: Rome opened at the same place with another one); four scroll limits (recalculated); 1, 1, 0, 0; 1;
+  1 = has a background; its name (30 bytes, ignored, the picture is found by id); the highest node number (u16) and 4 bytes 0.
 - Number of footpath nodes and car nodes, then the nodes, 34 bytes each: u8, number (i16), u8, u8, cell, x, y, eight links
   (i16, index into the same list), u8. Footpaths link in both directions, car lanes only in driving direction. x and y are
   the middle of the cell on the ground.
@@ -139,8 +139,12 @@ The cell in column c and row r is at `x = (rows - r + c) * width / 2`, `y = (r +
 the first two scroll limits plus (256, 128). Sprites are centred on the cell. Those wider than a cell end three cell heights
 below y, the ground under a cell is one cell height below y.
 
-*Crossing* cells have no object. They lie on the zebra crossings, which was checked against the pictures of London, Rome
-and Berlin.
+Nothing else is hidden in the maps of the ten cities: all fields given as constants above have the same value everywhere,
+except for the last byte of car nodes. It is 0 in nine cities and differs without a pattern in 381 nodes of Paris, which
+starts and runs the same with zeros.
+
+*Crossing* cells have no object, apart from one cell each in London, Paris, Rome and Tokyo. They lie on the zebra
+crossings, which was checked against the pictures of London, Rome and Berlin.
 
 A changed map was tested in the game as a custom level: removed and exchanged buildings and new objects appear, people and
 cars keep moving. Restaurants for rent
