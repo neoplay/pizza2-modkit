@@ -16,7 +16,9 @@ typedef struct {
 typedef struct {
     Change* changes;
     int count;
-} Step; /* what one undo takes back */
+    int kind;        /* of the network that the step changed, or -1 */
+    Network network; /* its other state: the one before the step, or after it once it was taken back */
+} Step;              /* what one undo takes back */
 
 typedef struct {
     char id[4], base[4];
@@ -38,6 +40,9 @@ bool document_changed(const Document* document);
 
 /* Applies changes as one step. `changes` needs cell and after; no change at all is not recorded. */
 void document_apply(Document* document, Change* changes, int count);
+
+/* Replaces a network as one step and takes over its memory. */
+void document_apply_network(Document* document, int kind, Network network);
 
 /* Return the step that was taken back or repeated, or NULL. */
 const Step* document_undo(Document* document);

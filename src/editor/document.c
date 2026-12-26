@@ -132,7 +132,10 @@ bool document_save(Document* document, const Assets* assets, const wchar_t* kit_
 /* ---- history ---- */
 
 static void forget_steps(Document* document, int from) {
-    for (int i = from; i < document->history_count; i++) free(document->history[i].changes);
+    for (int i = from; i < document->history_count; i++) {
+        free(document->history[i].changes);
+        free(document->history[i].network.nodes);
+    }
     if (document->history_count > from) document->history_count = from;
 }
 
@@ -147,6 +150,32 @@ bool document_changed(const Document* document) { return document->history_posit
 
 static bool same_tile(Tile a, Tile b) { return a.object == b.object && a.crossing == b.crossing; }
 
+/* Drops the steps that were taken back and appends a new one. */
+static Step* add_step(Document* document) {
+    if (document->saved_position > document->history_position) document->saved_position = -1;
+    forget_steps(document, document->history_position);
+    document->history = realloc(document->history, (size_t)(document->history_count + 1) * sizeof *document->history);
+    Step* step = &document->history[document->history_count++];
+    memset(step, 0, sizeof *step);
+    step->kind = -1;
+    document->history_position++;
+    return step;
+}
+
+static void swap_network(Document* document, Step* step) {
+    if (step->kind < 0) return;
+    const Network current = document->map.networks[step->kind];
+    document->map.networks[step->kind] = step->network;
+    step->network = current;
+}
+
+void document_apply_network(Document* document, int kind, Network network) {
+    Step* step = add_step(document);
+    step->kind = kind;
+    step->network = network;
+    swap_network(document, step);
+}
+
 void document_apply(Document* document, Change* changes, int count) {
     int real = 0;
     for (int i = 0; i < count; i++) {
@@ -154,27 +183,25 @@ void document_apply(Document* document, Change* changes, int count) {
         if (!same_tile(changes[i].before, changes[i].after)) changes[real++] = changes[i];
     }
     if (real == 0) return;
-    if (document->saved_position > document->history_position) document->saved_position = -1;
-    forget_steps(document, document->history_position);
-    document->history = realloc(document->history, (size_t)(document->history_count + 1) * sizeof *document->history);
-    Step* step = &document->history[document->history_count++];
+    Step* step = add_step(document);
     step->count = real;
     step->changes = malloc((size_t)real * sizeof *step->changes);
     memcpy(step->changes, changes, (size_t)real * sizeof *step->changes);
-    document->history_position++;
     for (int i = 0; i < real; i++) document->map.tiles[changes[i].cell] = changes[i].after;
 }
 
 const Step* document_undo(Document* document) {
     if (document->history_position == 0) return NULL;
-    const Step* step = &document->history[--document->history_position];
+    Step* step = &document->history[--document->history_position];
+    swap_network(document, step);
     for (int i = step->count - 1; i >= 0; i--) document->map.tiles[step->changes[i].cell] = step->changes[i].before;
     return step;
 }
 
 const Step* document_redo(Document* document) {
     if (document->history_position == document->history_count) return NULL;
-    const Step* step = &document->history[document->history_position++];
+    Step* step = &document->history[document->history_position++];
+    swap_network(document, step);
     for (int i = 0; i < step->count; i++) document->map.tiles[step->changes[i].cell] = step->changes[i].after;
     return step;
 }

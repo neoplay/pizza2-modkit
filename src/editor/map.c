@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { HIGHEST_NUMBER = 110 /* u16 in the header */ };
 enum { VERSION = 16, EMPTY_RUN = 1, NODE_SIZE = 34, FILL = 0xcd /* the original files have rubbish behind names */ };
 /* Fields of a cell between its index and its objects. They are the same in all city maps, except for the crossing. */
 enum { CROSSING_OFFSET = 2, CELL_FIELDS = 26 };
@@ -171,6 +172,10 @@ bool map_save(const Map* map, const ObjectNames* names, Buffer* out) {
     if (!out->data) return false;
     uint8_t* p = out->data;
     memcpy(p, map->header, sizeof map->header);
+    int highest = 0; /* the game continues counting from here */
+    for (int i = 0; i < NETWORK_COUNT; i++)
+        for (int k = 0; k < map->networks[i].count; k++) highest = max(highest, map->networks[i].nodes[k].number);
+    put_i16(p + HIGHEST_NUMBER, (int16_t)highest);
     p += sizeof map->header;
     p = put_u32(p, (uint32_t)map->networks[FOOTPATHS].count);
     p = put_u32(p, (uint32_t)map->networks[CAR_LANES].count);

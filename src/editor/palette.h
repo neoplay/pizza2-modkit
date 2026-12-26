@@ -12,6 +12,7 @@ typedef struct {
 } Palette;
 
 void palette_create(Palette* palette, HWND parent, HFONT font, int dpi, int first_id); /* uses three ids */
+void palette_show(const Palette* palette, bool visible);
 void palette_refill(Palette* palette);
 int palette_selected(const Palette* palette); /* object or NO_OBJECT */
 void palette_select(Palette* palette, int object);

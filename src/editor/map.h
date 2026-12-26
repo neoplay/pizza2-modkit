@@ -22,7 +22,7 @@ enum { MAX_LINKS = 8 };
 typedef struct {
     int32_t cell, x, y;       /* x and y are the middle of the cell on the ground */
     int16_t links[MAX_LINKS]; /* indices in the same network, -1 = unused */
-    int16_t number;
+    int16_t number;           /* unique in both networks */
     uint8_t unknown[4];
 } Node;
 

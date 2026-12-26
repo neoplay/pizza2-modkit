@@ -15,16 +15,27 @@ enum { ZOOM_COUNT = sizeof ZOOMS / sizeof *ZOOMS };
 static const COLORREF NETWORK_COLOURS[NETWORK_COUNT] = {RGB(40, 230, 60), RGB(255, 60, 60)};
 #define CROSSING_COLOUR RGB(255, 225, 0)
 #define GRID_COLOUR RGB(120, 120, 120)
-#define SELECTION_COLOUR RGB(0, 200, 255)
 
 static void notify(const Canvas* canvas, int code) {
     SendMessageW(GetParent(canvas->window), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(canvas->window), code),
                  (LPARAM)canvas->window);
 }
 
+void canvas_refresh(Canvas* canvas) {
+    InvalidateRect(canvas->window, NULL, FALSE);
+    notify(canvas, CANVAS_POINTED);
+}
+
+void canvas_changed(Canvas* canvas) {
+    InvalidateRect(canvas->window, NULL, FALSE);
+    notify(canvas, CANVAS_CHANGED);
+}
+
+bool canvas_edits_paths(const Canvas* canvas) { return canvas->tool == TOOL_FOOTPATHS || canvas->tool == TOOL_LANES; }
+
 /* ---- coordinates ---- */
 
-static POINT to_window(const Canvas* canvas, double x, double y) {
+POINT canvas_to_window(const Canvas* canvas, double x, double y) {
     return (POINT){(int)floor((x - canvas->x) * canvas->zoom), (int)floor((y - canvas->y) * canvas->zoom)};
 }
 
@@ -90,8 +101,7 @@ static void select_cell(Canvas* canvas, int cell, bool selected) {
     canvas->selected_count += selected ? 1 : -1;
 }
 
-void canvas_select_none(Canvas* canvas) {
-    if (!canvas->document) return;
+static void select_none(Canvas* canvas) {
     memset(canvas->selected, 0, (size_t)cell_count(canvas) * sizeof *canvas->selected);
     canvas->selected_count = 0;
     InvalidateRect(canvas->window, NULL, FALSE);
@@ -104,15 +114,44 @@ void canvas_document_opened(Canvas* canvas) {
     canvas->drag = DRAG_NONE;
     canvas->brush = NO_OBJECT;
     canvas->zoom = 0.7;
+    path_reset(canvas);
     if (!canvas->document) return;
     canvas->selected = calloc((size_t)cell_count(canvas), sizeof *canvas->selected);
     scene_draw(canvas->scene, &canvas->document->map, canvas->assets, NULL);
     canvas_center(canvas, GROUND_WIDTH / 2, GROUND_HEIGHT / 2);
 }
 
+void canvas_set_tool(Canvas* canvas, Tool tool) {
+    canvas->tool = tool;
+    path_reset(canvas);
+    if (canvas->document) select_none(canvas);
+    canvas_set_brush(canvas, NO_OBJECT);
+}
+
+void canvas_cancel(Canvas* canvas) {
+    if (!canvas->document) return;
+    if (canvas_edits_paths(canvas)) path_cancel(canvas);
+    select_none(canvas);
+    canvas_set_brush(canvas, NO_OBJECT);
+}
+
+void canvas_show_cell(Canvas* canvas, int cell) {
+    const Map* map = &canvas->document->map;
+    const POINT corner = map_cell_position(map, cell);
+    canvas_center(canvas, corner.x + map->cell_width / 2 - map->ground_x,
+                  corner.y + map->cell_height * 3 / 2 - map->ground_y);
+    if (canvas_edits_paths(canvas)) {
+        path_select_cell(canvas, cell);
+    } else if (map->tiles[cell].object != NO_OBJECT) {
+        select_none(canvas);
+        select_cell(canvas, cell, true);
+    }
+    canvas_refresh(canvas);
+}
+
 void canvas_set_brush(Canvas* canvas, int object) {
     canvas->brush = object;
-    if (object != NO_OBJECT) canvas_select_none(canvas);
+    if (object != NO_OBJECT) select_none(canvas);
     InvalidateRect(canvas->window, NULL, FALSE);
     notify(canvas, CANVAS_BRUSH_CHANGED);
 }
@@ -127,6 +166,7 @@ static void include_object(const Canvas* canvas, RECT* area, int object, int cel
 /* Draws what a step touched and drops cells without objects from the selection. */
 static void show_step(Canvas* canvas, const Step* step) {
     if (!step) return;
+    path_reset(canvas);
     for (int i = 0; i < step->count; i++) {
         RECT area = {0, 0, 0, 0};
         const Change* change = &step->changes[i];
@@ -135,8 +175,7 @@ static void show_step(Canvas* canvas, const Step* step) {
         if (!IsRectEmpty(&area)) scene_draw(canvas->scene, &canvas->document->map, canvas->assets, &area);
         if (canvas->document->map.tiles[change->cell].object == NO_OBJECT) select_cell(canvas, change->cell, false);
     }
-    InvalidateRect(canvas->window, NULL, FALSE);
-    notify(canvas, CANVAS_CHANGED);
+    canvas_changed(canvas);
 }
 
 static void apply(Canvas* canvas, Change* changes, int count) {
@@ -167,6 +206,7 @@ static Change* changes_of_selection(const Canvas* canvas, int* count) {
 }
 
 void canvas_delete_selection(Canvas* canvas) {
+    if (canvas->document && canvas_edits_paths(canvas)) path_delete(canvas);
     if (!canvas->document || canvas->selected_count == 0) return;
     int count;
     Change* changes = changes_of_selection(canvas, &count);
@@ -177,6 +217,7 @@ void canvas_delete_selection(Canvas* canvas) {
 
 void canvas_rotate(Canvas* canvas) {
     if (!canvas->document) return;
+    if (canvas_edits_paths(canvas)) path_reverse(canvas);
     if (canvas->brush != NO_OBJECT) {
         canvas_set_brush(canvas, assets_rotated(canvas->assets, canvas->brush));
         return;
@@ -234,7 +275,7 @@ static void drop_objects(Canvas* canvas) {
     bool* places = calloc((size_t)cell_count(canvas), sizeof *places);
     for (int i = 0; i < sources; i++) places[shifted_cell(map, changes[i].cell, canvas->drag_cell, target)] = true;
     apply(canvas, changes, count);
-    canvas_select_none(canvas);
+    select_none(canvas);
     for (int cell = 0; cell < cell_count(canvas); cell++)
         if (places[cell]) select_cell(canvas, cell, true);
     free(places);
@@ -250,6 +291,34 @@ static void place_brush(Canvas* canvas) {
     Change change = {.cell = cell, .after = canvas->document->map.tiles[cell]};
     change.after.object = (int16_t)canvas->brush;
     apply(canvas, &change, 1);
+}
+
+/* ---- zebra crossings ---- */
+
+static void begin_stroke(Canvas* canvas) {
+    const int cell = canvas_cell_under_mouse(canvas);
+    if (cell < 0) return;
+    canvas->stroke = calloc((size_t)cell_count(canvas), sizeof *canvas->stroke);
+    canvas->stroke[cell] = true;
+    canvas->stroke_crossing = !canvas->document->map.tiles[cell].crossing;
+    canvas_begin_drag(canvas, DRAG_CROSSINGS);
+}
+
+/* The original cities have no objects on crossings, so cells with objects are left out. */
+static void end_stroke(Canvas* canvas) {
+    const Map* map = &canvas->document->map;
+    Change* changes = malloc((size_t)cell_count(canvas) * sizeof *changes);
+    int count = 0;
+    for (int cell = 0; cell < cell_count(canvas); cell++) {
+        if (!canvas->stroke[cell]) continue;
+        if (canvas->stroke_crossing && map->tiles[cell].object != NO_OBJECT) continue;
+        changes[count].cell = cell;
+        changes[count].after = map->tiles[cell];
+        changes[count++].after.crossing = canvas->stroke_crossing;
+    }
+    if (count == 0) MessageBeep(MB_OK);
+    apply(canvas, changes, count);
+    free(changes);
 }
 
 /* ---- painting ---- */
@@ -289,7 +358,7 @@ static void draw_ghost(const Canvas* canvas, HDC dc, int object, int cell, bool 
     const Sprite* sprite = assets_sprite(canvas->assets, object);
     const RECT place = scene_object_area(&canvas->document->map, canvas->assets, object, cell);
     if (!sprite) return;
-    const POINT corner = to_window(canvas, place.left, place.top);
+    const POINT corner = canvas_to_window(canvas, place.left, place.top);
     const int width = max(1, (int)(sprite->width * canvas->zoom)), height = max(1, (int)(sprite->height * canvas->zoom));
     HBITMAP bitmap = canvas_object_bitmap(sprite, width, height, !valid);
     HDC source = CreateCompatibleDC(dc);
@@ -304,7 +373,7 @@ static void draw_ghost(const Canvas* canvas, HDC dc, int object, int cell, bool 
 static void draw_cell(const Canvas* canvas, HDC dc, int cell) {
     POINT corners[5];
     scene_cell_outline(&canvas->document->map, cell, corners);
-    for (int i = 0; i < 4; i++) corners[i] = to_window(canvas, corners[i].x, corners[i].y);
+    for (int i = 0; i < 4; i++) corners[i] = canvas_to_window(canvas, corners[i].x, corners[i].y);
     corners[4] = corners[0];
     Polyline(dc, corners, 5);
 }
@@ -318,17 +387,17 @@ static void draw_grid(const Canvas* canvas, HDC dc) {
     POINT corners[4], end;
     for (int row = 0; row < map->rows; row++) {
         scene_cell_outline(map, row * map->columns, corners);
-        const POINT start = to_window(canvas, corners[0].x, corners[0].y);
-        end = to_window(canvas, corners[0].x + (double)map->columns * map->cell_width / 2,
-                        corners[0].y + (double)map->columns * map->cell_height / 2);
+        const POINT start = canvas_to_window(canvas, corners[0].x, corners[0].y);
+        end = canvas_to_window(canvas, corners[0].x + (double)map->columns * map->cell_width / 2,
+                               corners[0].y + (double)map->columns * map->cell_height / 2);
         MoveToEx(dc, start.x, start.y, NULL);
         LineTo(dc, end.x, end.y);
     }
     for (int column = 0; column < map->columns; column++) {
         scene_cell_outline(map, column, corners);
-        const POINT start = to_window(canvas, corners[0].x, corners[0].y);
-        end = to_window(canvas, corners[0].x - (double)map->rows * map->cell_width / 2,
-                        corners[0].y + (double)map->rows * map->cell_height / 2);
+        const POINT start = canvas_to_window(canvas, corners[0].x, corners[0].y);
+        end = canvas_to_window(canvas, corners[0].x - (double)map->rows * map->cell_width / 2,
+                               corners[0].y + (double)map->rows * map->cell_height / 2);
         MoveToEx(dc, start.x, start.y, NULL);
         LineTo(dc, end.x, end.y);
     }
@@ -336,7 +405,7 @@ static void draw_grid(const Canvas* canvas, HDC dc) {
 }
 
 /* The tip of a car lane points in driving direction. */
-static void draw_arrow(HDC dc, POINT from, POINT to) {
+void canvas_draw_arrow(HDC dc, POINT from, POINT to) {
     const double length = hypot(to.x - from.x, to.y - from.y);
     if (length < 14) return;
     const double x = (to.x - from.x) / length, y = (to.y - from.y) / length, size = 6;
@@ -355,14 +424,14 @@ static void draw_network(const Canvas* canvas, HDC dc, int which) {
     const int radius = canvas->zoom >= 0.7 ? 4 : 2;
     for (int i = 0; i < network->count; i++) {
         const Node* node = &network->nodes[i];
-        const POINT from = to_window(canvas, node->x - map->ground_x, node->y - map->ground_y);
+        const POINT from = canvas_to_window(canvas, node->x - map->ground_x, node->y - map->ground_y);
         for (int k = 0; k < MAX_LINKS; k++) {
             if (node->links[k] < 0) continue;
             const Node* next = &network->nodes[node->links[k]];
-            const POINT to = to_window(canvas, next->x - map->ground_x, next->y - map->ground_y);
+            const POINT to = canvas_to_window(canvas, next->x - map->ground_x, next->y - map->ground_y);
             MoveToEx(dc, from.x, from.y, NULL);
             LineTo(dc, to.x, to.y);
-            if (which == CAR_LANES) draw_arrow(dc, from, to);
+            if (which == CAR_LANES) canvas_draw_arrow(dc, from, to);
         }
         Ellipse(dc, from.x - radius, from.y - radius, from.x + radius, from.y + radius);
     }
@@ -374,14 +443,16 @@ static void draw_network(const Canvas* canvas, HDC dc, int which) {
 static void draw_overlays(const Canvas* canvas, HDC dc) {
     const Map* map = &canvas->document->map;
     if (canvas->layers[LAYER_GRID]) draw_grid(canvas, dc);
-    if (canvas->layers[LAYER_FOOTPATHS]) draw_network(canvas, dc, FOOTPATHS);
-    if (canvas->layers[LAYER_LANES]) draw_network(canvas, dc, CAR_LANES);
-    if (canvas->layers[LAYER_CROSSINGS]) {
+    if (canvas->layers[LAYER_FOOTPATHS] || canvas->tool == TOOL_FOOTPATHS) draw_network(canvas, dc, FOOTPATHS);
+    if (canvas->layers[LAYER_LANES] || canvas->tool == TOOL_LANES) draw_network(canvas, dc, CAR_LANES);
+    if (canvas->layers[LAYER_CROSSINGS] || canvas->tool == TOOL_CROSSINGS) {
         HGDIOBJ old = use_pen(dc, 2, CROSSING_COLOUR);
         for (int cell = 0; cell < cell_count(canvas); cell++)
-            if (map->tiles[cell].crossing) draw_cell(canvas, dc, cell);
+            if (canvas->stroke && canvas->stroke[cell] ? canvas->stroke_crossing : map->tiles[cell].crossing)
+                draw_cell(canvas, dc, cell);
         drop_pen(dc, old);
     }
+    if (canvas_edits_paths(canvas)) path_draw(canvas, dc);
     const bool moving = canvas->drag == DRAG_OBJECTS && canvas->dragged;
     HGDIOBJ old = use_pen(dc, 2, SELECTION_COLOUR);
     const int target = moving ? drop_cell(canvas) : -1;
@@ -395,7 +466,8 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
         }
         draw_cell(canvas, dc, cell);
         const RECT place = scene_object_area(map, canvas->assets, object, cell);
-        const POINT a = to_window(canvas, place.left, place.top), b = to_window(canvas, place.right, place.bottom);
+        const POINT a = canvas_to_window(canvas, place.left, place.top),
+                    b = canvas_to_window(canvas, place.right, place.bottom);
         const RECT frame = {a.x, a.y, b.x, b.y};
         DrawFocusRect(dc, &frame);
     }
@@ -404,10 +476,10 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
         draw_ghost(canvas, dc, canvas->brush, cell, map->tiles[cell].object == NO_OBJECT);
         draw_cell(canvas, dc, cell);
     }
+    if (canvas->tool == TOOL_CROSSINGS && cell >= 0) draw_cell(canvas, dc, cell);
     drop_pen(dc, old);
     if (canvas->drag == DRAG_FRAME && canvas->dragged) {
-        const RECT frame = {min(canvas->drag_start.x, canvas->mouse.x), min(canvas->drag_start.y, canvas->mouse.y),
-                            max(canvas->drag_start.x, canvas->mouse.x), max(canvas->drag_start.y, canvas->mouse.y)};
+        const RECT frame = canvas_drag_frame(canvas);
         DrawFocusRect(dc, &frame);
     }
 }
@@ -426,7 +498,7 @@ static void paint(Canvas* canvas) {
         RECT part = canvas_visible_area(canvas);
         part.right += 2, part.bottom += 2;
         IntersectRect(&part, &part, &all);
-        const POINT a = to_window(canvas, part.left, part.top), b = to_window(canvas, part.right, part.bottom);
+        const POINT a = canvas_to_window(canvas, part.left, part.top), b = canvas_to_window(canvas, part.right, part.bottom);
         SetStretchBltMode(dc, canvas->zoom < 1 ? HALFTONE : COLORONCOLOR);
         SetBrushOrgEx(dc, 0, 0, NULL);
         StretchBlt(dc, a.x, a.y, b.x - a.x, b.y - a.y, canvas->scene->dc, part.left, part.top, part.right - part.left,
@@ -442,7 +514,12 @@ static void paint(Canvas* canvas) {
 
 /* ---- mouse and keyboard ---- */
 
-static void begin_drag(Canvas* canvas, int kind) {
+RECT canvas_drag_frame(const Canvas* canvas) {
+    return (RECT){min(canvas->drag_start.x, canvas->mouse.x), min(canvas->drag_start.y, canvas->mouse.y),
+                  max(canvas->drag_start.x, canvas->mouse.x), max(canvas->drag_start.y, canvas->mouse.y)};
+}
+
+void canvas_begin_drag(Canvas* canvas, int kind) {
     canvas->drag = kind;
     canvas->drag_start = canvas->mouse;
     canvas->dragged = false;
@@ -450,19 +527,28 @@ static void begin_drag(Canvas* canvas, int kind) {
 }
 
 static void left_button_down(Canvas* canvas, bool add) {
+    if (canvas_edits_paths(canvas)) {
+        path_button_down(canvas, add);
+        return;
+    }
+    if (canvas->tool == TOOL_CROSSINGS) {
+        begin_stroke(canvas);
+        InvalidateRect(canvas->window, NULL, FALSE);
+        return;
+    }
     if (canvas->brush != NO_OBJECT) {
         place_brush(canvas);
         return;
     }
     const POINT ground = to_ground(canvas, canvas->mouse);
     const int cell = scene_object_at(&canvas->document->map, canvas->assets, ground.x, ground.y);
-    if (!add && (cell < 0 || !canvas->selected[cell])) canvas_select_none(canvas);
+    if (!add && (cell < 0 || !canvas->selected[cell])) select_none(canvas);
     if (cell < 0) {
-        begin_drag(canvas, DRAG_FRAME);
+        canvas_begin_drag(canvas, DRAG_FRAME);
     } else {
         select_cell(canvas, cell, add ? !canvas->selected[cell] : true);
         canvas->drag_cell = cell;
-        if (canvas->selected[cell]) begin_drag(canvas, DRAG_OBJECTS);
+        if (canvas->selected[cell]) canvas_begin_drag(canvas, DRAG_OBJECTS);
     }
     InvalidateRect(canvas->window, NULL, FALSE);
     notify(canvas, CANVAS_POINTED);
@@ -483,8 +569,14 @@ static void select_frame(Canvas* canvas) {
 
 static void end_drag(Canvas* canvas) {
     const int kind = canvas->drag;
-    if (canvas->dragged && kind == DRAG_OBJECTS) drop_objects(canvas);
-    if (canvas->dragged && kind == DRAG_FRAME) select_frame(canvas);
+    if (canvas_edits_paths(canvas) && kind != DRAG_VIEW)
+        path_button_up(canvas);
+    else if (canvas->dragged && kind == DRAG_OBJECTS)
+        drop_objects(canvas);
+    else if (canvas->dragged && kind == DRAG_FRAME)
+        select_frame(canvas);
+    else if (kind == DRAG_CROSSINGS)
+        end_stroke(canvas);
     canvas->drag = DRAG_NONE;
     ReleaseCapture();
     InvalidateRect(canvas->window, NULL, FALSE);
@@ -502,9 +594,17 @@ static void mouse_moved(Canvas* canvas, POINT mouse) {
     if (canvas->drag != DRAG_NONE &&
         (abs(mouse.x - canvas->drag_start.x) >= DRAG_THRESHOLD || abs(mouse.y - canvas->drag_start.y) >= DRAG_THRESHOLD))
         canvas->dragged = true;
+    if (canvas->drag == DRAG_CROSSINGS) {
+        const int steps = max(abs(mouse.x - last.x), abs(mouse.y - last.y)) / 4 + 1; /* a fast mouse skips cells */
+        for (int i = 1; i <= steps; i++) {
+            const POINT between = {last.x + (mouse.x - last.x) * i / steps, last.y + (mouse.y - last.y) * i / steps};
+            const int cell = cell_at(canvas, between);
+            if (cell >= 0) canvas->stroke[cell] = true;
+        }
+    }
     if (canvas->drag == DRAG_VIEW)
         move_view(canvas, canvas->x + (last.x - mouse.x) / canvas->zoom, canvas->y + (last.y - mouse.y) / canvas->zoom);
-    else if (canvas->drag != DRAG_NONE || canvas->brush != NO_OBJECT)
+    else if (canvas->drag != DRAG_NONE || canvas->brush != NO_OBJECT || canvas->tool != TOOL_OBJECTS)
         InvalidateRect(canvas->window, NULL, FALSE);
     notify(canvas, CANVAS_POINTED);
 }
@@ -557,20 +657,22 @@ static LRESULT CALLBACK canvas_proc(HWND window, UINT message, WPARAM wparam, LP
         case WM_MBUTTONDOWN:
             SetFocus(window);
             canvas->mouse = mouse;
-            if (canvas->drag == DRAG_NONE) begin_drag(canvas, DRAG_VIEW);
+            if (canvas->drag == DRAG_NONE) canvas_begin_drag(canvas, DRAG_VIEW);
             return 0;
         case WM_LBUTTONUP:
-            if (canvas->drag == DRAG_OBJECTS || canvas->drag == DRAG_FRAME) end_drag(canvas);
+            if (canvas->drag != DRAG_NONE && canvas->drag != DRAG_VIEW) end_drag(canvas);
             return 0;
         case WM_RBUTTONUP:
         case WM_MBUTTONUP:
             if (canvas->drag != DRAG_VIEW) return 0;
             const bool clicked = !canvas->dragged;
             end_drag(canvas);
-            if (clicked) canvas_set_brush(canvas, NO_OBJECT);
+            if (clicked) canvas_cancel(canvas);
             return 0;
         case WM_CAPTURECHANGED:
             canvas->drag = DRAG_NONE;
+            free(canvas->stroke);
+            canvas->stroke = NULL;
             InvalidateRect(window, NULL, FALSE);
             return 0;
         case WM_MOUSEMOVE:

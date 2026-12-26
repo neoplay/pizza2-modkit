@@ -11,12 +11,26 @@
 #include "../level.h"
 #include "../messages.h"
 #include "canvas.h"
+#include "check.h"
 #include "document.h"
+#include "network.h"
 #include "new_level.h"
 #include "palette.h"
 #include "scene.h"
 
-enum { ID_CANVAS = 10, ID_OVERVIEW, ID_STATUS, ID_GROUP, ID_SEARCH, ID_LIST, ID_SEARCH_LABEL };
+enum {
+    ID_CANVAS = 10,
+    ID_OVERVIEW,
+    ID_STATUS,
+    ID_GROUP,
+    ID_SEARCH,
+    ID_LIST,
+    ID_SEARCH_LABEL,
+    ID_HELP,
+    ID_PROBLEM_TITLE,
+    ID_PROBLEMS
+};
+enum { TIMER_CHECK = 1, CHECK_DELAY = 300 /* ms after the last change */ };
 enum {
     CMD_NEW = 100,
     CMD_SAVE,
@@ -29,8 +43,9 @@ enum {
     CMD_SELECT_NONE,
     CMD_GROUND,
     CMD_OBJECTS,
-    CMD_LAYER, /* one per layer */
-    CMD_ZOOM_IN = CMD_LAYER + LAYER_COUNT,
+    CMD_LAYER,                          /* one per layer */
+    CMD_TOOL = CMD_LAYER + LAYER_COUNT, /* one per tool */
+    CMD_ZOOM_IN = CMD_TOOL + TOOL_COUNT,
     CMD_ZOOM_OUT,
     CMD_LEVEL = 1000 /* one per level */
 };
@@ -45,13 +60,18 @@ static Canvas canvas;
 static Palette palette;
 static char levels[MAX_LEVELS][4];
 static int level_count, dpi = 96;
-static HWND window, overview, status, search_label;
+static HWND window, overview, status, search_label, tool_buttons[TOOL_COUNT], help, problem_title, problem_list;
+static Problem problems[MAX_PROBLEMS];
+static int problem_count;
 static HMENU menu, open_menu;
 static HFONT font;
 
 static int scaled(int value) { return MulDiv(value, dpi, 96); }
 
 static void wide_title(wchar_t* out) { MultiByteToWideChar(CP_UTF8, 0, document.title, -1, out, TITLE_SIZE); }
+
+static const wchar_t* const TOOL_NAMES[TOOL_COUNT] = {ED_TOOL_OBJECTS, ED_TOOL_FOOTPATHS, ED_TOOL_LANES, ED_TOOL_CROSSINGS};
+static const wchar_t* const TOOL_HELP[TOOL_COUNT] = {L"", ED_HELP_FOOTPATHS, ED_HELP_LANES, ED_HELP_CROSSINGS};
 
 static void show_error(void) {
     MessageBoxW(window, log_text, ED_TITLE, MB_OK | MB_ICONWARNING);
@@ -78,7 +98,9 @@ static void update_status(void) {
         object_title(&assets, canvas.brush, name, NAME_SIZE);
         format_path(text, 300, ED_HINT_PLACE, name);
     } else {
-        wcscpy(text, ED_HINT_SELECT);
+        wcscpy(text, canvas.tool == TOOL_OBJECTS     ? ED_HINT_SELECT
+                     : canvas.tool == TOOL_CROSSINGS ? ED_HINT_CROSSING
+                                                     : ED_HINT_PATH);
     }
     SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)text);
     *text = 0;
@@ -91,7 +113,8 @@ static void update_status(void) {
     }
     SendMessageW(status, SB_SETTEXTW, 1, (LPARAM)text);
     *text = 0;
-    if (canvas.selected_count) format_path(text, 300, ED_STATUS_SELECTED, canvas.selected_count);
+    const int selected = canvas_edits_paths(&canvas) ? canvas.path.selected_count : canvas.selected_count;
+    if (selected) format_path(text, 300, ED_STATUS_SELECTED, selected);
     SendMessageW(status, SB_SETTEXTW, 2, (LPARAM)text);
 }
 
@@ -100,6 +123,80 @@ static void update_checks(void) {
     CheckMenuItem(menu, CMD_OBJECTS, scene.show_objects ? MF_CHECKED : MF_UNCHECKED);
     for (int i = 0; i < LAYER_COUNT; i++)
         CheckMenuItem(menu, (UINT)(CMD_LAYER + i), canvas.layers[i] ? MF_CHECKED : MF_UNCHECKED);
+}
+
+static void update_tool(void) {
+    const bool objects = canvas.tool == TOOL_OBJECTS;
+    for (int i = 0; i < TOOL_COUNT; i++) {
+        SendMessageW(tool_buttons[i], BM_SETCHECK, i == (int)canvas.tool ? BST_CHECKED : BST_UNCHECKED, 0);
+        CheckMenuItem(menu, (UINT)(CMD_TOOL + i), i == (int)canvas.tool ? MF_CHECKED : MF_UNCHECKED);
+    }
+    palette_show(&palette, objects);
+    ShowWindow(search_label, objects ? SW_SHOW : SW_HIDE);
+    ShowWindow(help, objects ? SW_HIDE : SW_SHOW);
+    SetWindowTextW(help, TOOL_HELP[canvas.tool]);
+    update_status();
+}
+
+/* ---- problems ---- */
+
+static void describe_problem(const Problem* problem, wchar_t* text, size_t capacity) {
+    wchar_t name[NAME_SIZE];
+    const bool lanes = problem->network == CAR_LANES;
+    switch (problem->kind) {
+        case PROBLEM_FEW_LANES:
+            format_path(text, capacity, ED_PROBLEM_FEW_LANES, problem->value);
+            break;
+        case PROBLEM_NO_FOOTPATH:
+            object_title(&assets, problem->value, name, NAME_SIZE);
+            format_path(text, capacity, ED_PROBLEM_NO_FOOTPATH, name);
+            break;
+        case PROBLEM_DEAD_END:
+            wcscpy(text, lanes ? ED_PROBLEM_DEAD_END : ED_PROBLEM_LONELY);
+            break;
+        case PROBLEM_TRAP:
+            wcscpy(text, ED_PROBLEM_TRAP);
+            break;
+        case PROBLEM_SEPARATE_PART:
+            format_path(text, capacity, lanes ? ED_PROBLEM_SEPARATE_LANE : ED_PROBLEM_SEPARATE_PATH, problem->value);
+            break;
+    }
+}
+
+static void find_problems(void) {
+    wchar_t text[120];
+    KillTimer(window, TIMER_CHECK);
+    problem_count = canvas.document ? check_map(&document.map, problems) : 0;
+    SendMessageW(problem_list, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(problem_list, LB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < problem_count; i++) {
+        describe_problem(&problems[i], text, 120);
+        SendMessageW(problem_list, LB_ADDSTRING, 0, (LPARAM)text);
+    }
+    SendMessageW(problem_list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(problem_list, NULL, TRUE);
+    format_path(text, 120,
+                problem_count > 1    ? ED_PROBLEMS
+                : problem_count == 1 ? ED_PROBLEMS_ONE
+                                     : ED_PROBLEMS_NONE,
+                problem_count);
+    SetWindowTextW(problem_title, text);
+}
+
+/* Returns false if there is nothing that hangs the game. */
+static bool describe_severe_problem(wchar_t* text, size_t capacity) {
+    find_problems();
+    if (problem_count == 0 || !problem_is_severe(&problems[0])) return false;
+    describe_problem(&problems[0], text, capacity);
+    return true;
+}
+
+static void show_problem(int index) {
+    if (index < 0 || index >= problem_count || problems[index].cell < 0) return;
+    const int network = problems[index].network;
+    canvas_set_tool(&canvas, network == FOOTPATHS ? TOOL_FOOTPATHS : network == CAR_LANES ? TOOL_LANES : TOOL_OBJECTS);
+    update_tool();
+    canvas_show_cell(&canvas, problems[index].cell);
 }
 
 /* ---- levels ---- */
@@ -147,6 +244,13 @@ static bool save_level(void) {
     return true;
 }
 
+static void save_and_warn(void) {
+    wchar_t problem[120], text[400];
+    if (!canvas.document || !save_level() || !describe_severe_problem(problem, 120)) return;
+    format_path(text, 400, ED_SAVED_SEVERE, problem);
+    MessageBoxW(window, text, ED_TITLE, MB_OK | MB_ICONWARNING);
+}
+
 /* Returns false if the user wants to go on editing. */
 static bool may_discard(void) {
     wchar_t text[TITLE_SIZE + 80], name[TITLE_SIZE];
@@ -173,6 +277,7 @@ static void open_level(const char* id) {
     InvalidateRect(canvas.window, NULL, FALSE);
     InvalidateRect(overview, NULL, FALSE);
     palette_select(&palette, NO_OBJECT);
+    find_problems();
     update_title();
     update_status();
     if (!canvas.document) show_error();
@@ -187,8 +292,12 @@ static void new_level(void) {
 }
 
 static void start_modkit(void) {
-    wchar_t path[PATH_CAP];
+    wchar_t path[PATH_CAP], problem[120], text[400];
     if (!save_level()) return;
+    if (canvas.document && describe_severe_problem(problem, 120)) {
+        format_path(text, 400, ED_SEVERE, problem);
+        if (MessageBoxW(window, text, ED_TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;
+    }
     format_path(path, PATH_CAP, L"%ls\\" MODKIT_EXE, kit_dir);
     ShellExecuteW(window, L"open", path, NULL, kit_dir, SW_SHOWNORMAL);
 }
@@ -247,12 +356,21 @@ static void layout(void) {
     MoveWindow(canvas.window, 0, 0, client.right - panel, height, TRUE);
     MoveWindow(overview, x, gap, width, map_height, TRUE);
     int y = map_height + 2 * gap;
+    const int button_width = (width - gap) / 2;
+    for (int i = 0; i < TOOL_COUNT; i++)
+        MoveWindow(tool_buttons[i], x + i % 2 * (button_width + gap), y + i / 2 * (row + scaled(2)), button_width, row,
+                   TRUE);
+    y += 2 * (row + scaled(2)) + gap;
+    const int problem_height = scaled(110), problem_top = height - problem_height - gap;
+    MoveWindow(problem_list, x, problem_top, width, problem_height, TRUE);
+    MoveWindow(problem_title, x, problem_top - row + scaled(4), width, row - scaled(4), TRUE);
+    MoveWindow(help, x, y, width, max(10, problem_top - row - y), TRUE);
     MoveWindow(palette.group, x, y, width, scaled(300), TRUE);
     y += row + gap;
     MoveWindow(search_label, x, y + scaled(3), scaled(56), row, TRUE);
     MoveWindow(palette.search, x + scaled(58), y, width - scaled(58), row - scaled(2), TRUE);
     y += row + gap;
-    MoveWindow(palette.list, x, y, width, max(10, height - y - gap), TRUE);
+    MoveWindow(palette.list, x, y, width, max(10, problem_top - row - y), TRUE);
 }
 
 static void redraw_scene(void) {
@@ -266,6 +384,7 @@ static void on_canvas(int code) {
     if (code == CANVAS_CHANGED) {
         InvalidateRect(overview, NULL, FALSE);
         update_title();
+        SetTimer(window, TIMER_CHECK, CHECK_DELAY, NULL);
     } else if (code == CANVAS_VIEW_MOVED) {
         InvalidateRect(overview, NULL, FALSE);
     } else if (code == CANVAS_BRUSH_CHANGED) {
@@ -291,7 +410,16 @@ static void on_command(int id, int code) {
         update_checks();
         return;
     }
+    if (id >= CMD_TOOL && id < CMD_TOOL + TOOL_COUNT) {
+        canvas_set_tool(&canvas, (Tool)(id - CMD_TOOL));
+        update_tool();
+        SetFocus(canvas.window); /* so that keys work */
+        return;
+    }
     switch (id) {
+        case ID_PROBLEMS:
+            if (code == LBN_SELCHANGE) show_problem((int)SendMessageW(problem_list, LB_GETCURSEL, 0, 0));
+            break;
         case ID_CANVAS:
             on_canvas(code);
             break;
@@ -308,7 +436,7 @@ static void on_command(int id, int code) {
             new_level();
             break;
         case CMD_SAVE:
-            save_level();
+            save_and_warn();
             break;
         case CMD_MODKIT:
             start_modkit();
@@ -329,8 +457,7 @@ static void on_command(int id, int code) {
             canvas_rotate(&canvas);
             break;
         case CMD_SELECT_NONE:
-            canvas_select_none(&canvas);
-            canvas_set_brush(&canvas, NO_OBJECT);
+            canvas_cancel(&canvas);
             break;
         case CMD_GROUND:
             scene.show_ground = !scene.show_ground;
@@ -356,6 +483,9 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
             return 0;
         case WM_SIZE:
             if (status) layout();
+            return 0;
+        case WM_TIMER:
+            if (wparam == TIMER_CHECK) find_problems();
             return 0;
         case WM_DRAWITEM:
             palette_draw_item(&palette, (const DRAWITEMSTRUCT*)lparam);
@@ -388,6 +518,12 @@ static void create_menu(void) {
                 {CMD_ZOOM_IN, ED_MENU_ZOOM_IN},
                 {CMD_ZOOM_OUT, ED_MENU_ZOOM_OUT}};
     menu = CreateMenu();
+    HMENU tool_menu = CreatePopupMenu();
+    for (int i = 0; i < TOOL_COUNT; i++) {
+        wchar_t text[40];
+        format_path(text, 40, L"%ls\tF%d", TOOL_NAMES[i], i + 1);
+        AppendMenuW(tool_menu, MF_STRING, (UINT_PTR)(CMD_TOOL + i), text);
+    }
     open_menu = CreatePopupMenu();
     HMENU file_menu = CreatePopupMenu(), edit_menu = CreatePopupMenu(), view_menu = CreatePopupMenu();
     AppendMenuW(file_menu, MF_STRING, CMD_NEW, ED_MENU_NEW);
@@ -402,6 +538,7 @@ static void create_menu(void) {
         AppendMenuW(view_menu, view[i].text ? MF_STRING : MF_SEPARATOR, (UINT_PTR)view[i].id, view[i].text);
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, ED_MENU_FILE);
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)edit_menu, ED_MENU_EDIT);
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)tool_menu, ED_MENU_TOOL);
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)view_menu, ED_MENU_VIEW);
 }
 
@@ -434,6 +571,21 @@ static void create_window(HINSTANCE instance) {
     search_label = CreateWindowExW(0, L"STATIC", ED_SEARCH, WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, window,
                                    (HMENU)(INT_PTR)ID_SEARCH_LABEL, instance, NULL);
     SendMessageW(search_label, WM_SETFONT, (WPARAM)font, TRUE);
+    for (int i = 0; i < TOOL_COUNT; i++) {
+        tool_buttons[i] = CreateWindowExW(0, L"BUTTON", TOOL_NAMES[i], WS_CHILD | WS_VISIBLE | BS_RADIOBUTTON | BS_PUSHLIKE,
+                                          0, 0, 10, 10, window, (HMENU)(INT_PTR)(CMD_TOOL + i), instance, NULL);
+        SendMessageW(tool_buttons[i], WM_SETFONT, (WPARAM)font, TRUE);
+    }
+    help = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_NOPREFIX, 0, 0, 10, 10, window, (HMENU)(INT_PTR)ID_HELP,
+                           instance, NULL);
+    problem_title = CreateWindowExW(0, L"STATIC", ED_PROBLEMS_NONE, WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, window,
+                                    (HMENU)(INT_PTR)ID_PROBLEM_TITLE, instance, NULL);
+    problem_list = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"",
+                                   WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 0, 0, 10, 10,
+                                   window, (HMENU)(INT_PTR)ID_PROBLEMS, instance, NULL);
+    SendMessageW(help, WM_SETFONT, (WPARAM)font, TRUE);
+    SendMessageW(problem_title, WM_SETFONT, (WPARAM)font, TRUE);
+    SendMessageW(problem_list, WM_SETFONT, (WPARAM)font, TRUE);
     status = CreateWindowExW(0, STATUSCLASSNAMEW, L"", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,
                              (HMENU)(INT_PTR)ID_STATUS, instance, NULL);
     layout();
@@ -444,6 +596,10 @@ static HACCEL create_accelerators(bool typing) {
     static ACCEL keys[] = {{FCONTROL | FVIRTKEY, 'N', CMD_NEW},
                            {FCONTROL | FVIRTKEY, 'S', CMD_SAVE},
                            {FVIRTKEY, VK_ESCAPE, CMD_SELECT_NONE},
+                           {FVIRTKEY, VK_F1, CMD_TOOL + TOOL_OBJECTS},
+                           {FVIRTKEY, VK_F2, CMD_TOOL + TOOL_FOOTPATHS},
+                           {FVIRTKEY, VK_F3, CMD_TOOL + TOOL_LANES},
+                           {FVIRTKEY, VK_F4, CMD_TOOL + TOOL_CROSSINGS},
                            {FCONTROL | FVIRTKEY, 'Z', CMD_UNDO},
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
@@ -458,7 +614,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FVIRTKEY, VK_OEM_PLUS, CMD_ZOOM_IN},
                            {FVIRTKEY, VK_SUBTRACT, CMD_ZOOM_OUT},
                            {FVIRTKEY, VK_OEM_MINUS, CMD_ZOOM_OUT}};
-    return CreateAcceleratorTableW(keys, typing ? 3 : (int)(sizeof keys / sizeof *keys));
+    return CreateAcceleratorTableW(keys, typing ? 7 : (int)(sizeof keys / sizeof *keys));
 }
 
 static int run_window(HINSTANCE instance, int show) {
@@ -474,7 +630,7 @@ static int run_window(HINSTANCE instance, int show) {
     palette_refill(&palette);
     list_levels();
     update_checks();
-    update_status();
+    update_tool();
     ShowWindow(window, show);
     GetPrivateProfileStringW(SETTINGS_SECTION, L"editor_level", L"", last, 8, config_path);
     int start = level_count > 0 ? 0 : -1;
@@ -503,6 +659,55 @@ static int run_window(HINSTANCE instance, int show) {
 
 /* ---- command line, used by the tests: --check=GAME_DIR reads, writes and reads all city maps again ---- */
 
+static bool same_network(const Network* a, const Network* b) {
+    return a->count == b->count && memcmp(a->nodes, b->nodes, (size_t)a->count * sizeof(Node)) == 0;
+}
+
+/* Changes the networks of a city step by step and takes everything back. */
+static bool check_editing(Map* map) {
+    Document edited;
+    memset(&edited, 0, sizeof edited);
+    edited.map = *map;
+    bool ok = true;
+    for (int kind = 0; kind < NETWORK_COUNT; kind++) {
+        const Network original = network_copy(&map->networks[kind]);
+        int from = 0, to = -1, middle = -1;
+        for (; from < original.count && middle < 0; from++) { /* a link with cells between its ends */
+            for (int k = 0; k < MAX_LINKS && middle < 0; k++) {
+                to = original.nodes[from].links[k];
+                if (to < 0) continue;
+                const int a = original.nodes[from].cell, b = original.nodes[to].cell;
+                if (a / map->columns == b / map->columns && abs(a - b) > 1) middle = (a + b) / 2;
+            }
+        }
+        from--;
+        Network network = network_copy(&original);
+        const int added = network_add(map, &network, kind, middle);
+        ok = ok && added == original.count && network_linked(&network, from, added) && network_linked(&network, added, to) &&
+             !network_linked(&network, from, to) && network_linked(&network, to, added) == (kind == FOOTPATHS);
+        document_apply_network(&edited, kind, network);
+        ok = ok && check_map(&edited.map, problems) == 0;
+
+        network = network_copy(&edited.map.networks[kind]);
+        network_dissolve(map, &network, kind, added);
+        ok = ok && network.count == original.count && network_linked(&network, from, to);
+        document_apply_network(&edited, kind, network);
+
+        network = network_copy(&edited.map.networks[kind]);
+        network.count = 0; /* neither cars nor people have a place now */
+        document_apply_network(&edited, kind, network);
+        ok = ok && check_map(&edited.map, problems) > 0 && problem_is_severe(&problems[0]);
+        while (document_undo(&edited)) {
+        }
+        ok = ok && same_network(&edited.map.networks[kind], &original);
+        free(original.nodes);
+    }
+    *map = edited.map; /* the networks may have moved */
+    memset(&edited.map, 0, sizeof edited.map);
+    document_close(&edited);
+    return ok;
+}
+
 static bool check_city(const char* city) {
     wchar_t path[PATH_CAP];
     Buffer file, first = {NULL, 0}, second = {NULL, 0};
@@ -512,6 +717,8 @@ static bool check_city(const char* city) {
     bool ok = map_load(&map, &file, &assets.objects);
     if (ok) {
         ok = map_save(&map, &assets.objects, &first) && first.size == file.size;
+        /* the rules have to accept the original cities */
+        ok = ok && check_map(&map, problems) == 0 && check_editing(&map);
         map_free(&map);
     }
     if (ok && (ok = map_load(&map, &first, &assets.objects))) {

@@ -6,16 +6,16 @@
 #include "../messages.h"
 #include "canvas.h"
 
-enum { GROUP_FUNCTION, GROUP_HOMES, GROUP_PLANTS, GROUP_LIGHTS, GROUP_SIGNS, GROUP_OTHER, GROUP_CITY, GROUP_ALL };
+enum { GROUP_FUNCTION, GROUP_HOMES, GROUP_PLANTS, GROUP_LIGHTS, GROUP_SIGHTS, GROUP_OTHER, GROUP_CITY, GROUP_ALL };
 
 static const wchar_t* const GROUPS[] = {ED_GROUP_FUNCTION, ED_GROUP_HOMES, ED_GROUP_PLANTS, ED_GROUP_LIGHTS,
-                                        ED_GROUP_SIGNS,    ED_GROUP_OTHER, ED_GROUP_CITY,   ED_GROUP_ALL};
+                                        ED_GROUP_SIGHTS,   ED_GROUP_OTHER, ED_GROUP_CITY,   ED_GROUP_ALL};
 
 static const struct {
     const char* prefix;
     int group;
 } PREFIXES[] = {{"H_", GROUP_FUNCTION},    {"W_", GROUP_HOMES},     {"B_", GROUP_PLANTS},
-                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGNS}};
+                {"LATERNE", GROUP_LIGHTS}, {"AMPEL", GROUP_LIGHTS}, {"S_", GROUP_SIGHTS}};
 
 static int group_of(const char* name) {
     for (size_t i = 0; i < sizeof PREFIXES / sizeof *PREFIXES; i++)
@@ -46,6 +46,13 @@ void palette_create(Palette* palette, HWND parent, HFONT font, int dpi, int firs
     for (size_t i = 0; i < sizeof GROUPS / sizeof *GROUPS; i++)
         SendMessageW(palette->group, CB_ADDSTRING, 0, (LPARAM)GROUPS[i]);
     SendMessageW(palette->group, CB_SETCURSEL, 0, 0);
+}
+
+void palette_show(const Palette* palette, bool visible) {
+    const int show = visible ? SW_SHOW : SW_HIDE;
+    ShowWindow(palette->group, show);
+    ShowWindow(palette->search, show);
+    ShowWindow(palette->list, show);
 }
 
 static bool matches(const char* name, const char* search) {

@@ -144,7 +144,22 @@ and Berlin.
 
 A changed map was tested in the game as a custom level: removed and exchanged buildings and new objects appear, people and
 cars keep moving. Restaurants for rent
-can be moved. Not tested: changed path networks, maps of another size.
+can be moved. Not tested: maps of another size.
+
+The game still contains parts of the developers' map editor (for example `sub_5470d0` links two nodes and complains about
+wrong slopes). From its code and the ten cities, all confirmed with changed maps unless noted:
+
+- Offset 110 of the header is the highest node number (u16). Numbers are unique in both networks.
+- Footpaths run in eight directions along cells, car lanes only along rows and columns. No city has nodes without successor,
+  and each network is connected. Dead ends and separate parts do not crash the game.
+- `sub_411aa0` places half as many cars as there are citizens, 100 at most, on random car nodes with exactly one successor, if
+  the cell (`sub_54c440`) and the next one in driving direction are free. It repeats until it succeeds, so with too few nodes
+  the game hangs while loading.
+- `sub_54a630` looks for a footpath in a straight line from every building, in the direction it faces first and then in the
+  others, up to 800 pixels far, and inserts a node there. Without any footpath in reach it never ends. The object numbers
+  that count as buildings are in the table at `0x566698` (type, first, last).
+- `sub_547ec0` finds ways. It has room for 6000 nodes (from the code, not tested). Its "tempstack exceeded" at 400 nodes is
+  harmless; a way of 717 nodes works.
 
 ### Objects
 

@@ -89,8 +89,13 @@
 #define ED_MENU_UNDO L"&Rückgängig\tStrg+Z"
 #define ED_MENU_REDO L"&Wiederholen\tStrg+Y"
 #define ED_MENU_DELETE L"&Löschen\tEntf"
-#define ED_MENU_ROTATE L"&Drehen\tR"
+#define ED_MENU_ROTATE L"&Drehen / Fahrtrichtung umkehren\tR"
 #define ED_MENU_SELECT_NONE L"&Auswahl aufheben\tEsc"
+#define ED_MENU_TOOL L"&Werkzeug"
+#define ED_TOOL_OBJECTS L"Objekte"
+#define ED_TOOL_FOOTPATHS L"Gehwege"
+#define ED_TOOL_LANES L"Fahrspuren"
+#define ED_TOOL_CROSSINGS L"Zebrastreifen"
 #define ED_MENU_VIEW L"&Ansicht"
 #define ED_MENU_GROUND L"&Boden\t1"
 #define ED_MENU_OBJECTS L"&Objekte\t2"
@@ -105,12 +110,38 @@
 #define ED_GROUP_HOMES L"Wohnhäuser"
 #define ED_GROUP_PLANTS L"Bäume und Büsche"
 #define ED_GROUP_LIGHTS L"Laternen und Ampeln"
-#define ED_GROUP_SIGNS L"Schilder"
+#define ED_GROUP_SIGHTS L"Sehenswürdigkeiten"
 #define ED_GROUP_OTHER L"Sonstiges"
 #define ED_GROUP_CITY L"Alles aus den Städten"
 #define ED_GROUP_ALL L"Alle Objekte des Spiels"
 #define ED_SEARCH L"Suchen"
+#define ED_HELP_FOOTPATHS                                                                        \
+    L"Klicken Sie Punkt für Punkt, wo die Leute gehen sollen. Rechtsklick beendet den Weg.\n\n" \
+    L"Auf einer Linie: erster Klick wählt sie aus, zweiter Klick zweigt ab.\n\n"                \
+    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nEntf: löschen"
+#define ED_HELP_LANES                                                                   \
+    L"Klicken Sie Punkt für Punkt in Fahrtrichtung. Rechtsklick beendet die Spur.\n\n" \
+    L"Auf einer Linie: erster Klick wählt sie aus, zweiter Klick zweigt ab.\n\n"       \
+    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nR: Richtung umkehren\nEntf: löschen"
+#define ED_HELP_CROSSINGS                                                                                           \
+    L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen. Hier warten Autos und Fußgänger aufeinander.\n\n" \
+    L"Das Bild auf der Straße gehört zum Boden und ändert sich nicht mit."
+#define ED_PROBLEMS_NONE L"Prüfung: alles in Ordnung"
+#define ED_PROBLEMS_ONE L"Prüfung: 1 Hinweis"
+#define ED_PROBLEMS L"Prüfung: %d Hinweise"
+#define ED_PROBLEM_FEW_LANES L"Straßen reichen nur für %d Autos"
+#define ED_PROBLEM_NO_FOOTPATH L"Kein Gehweg bei %ls"
+#define ED_PROBLEM_DEAD_END L"Sackgasse für Autos"
+#define ED_PROBLEM_LONELY L"Einzelner Punkt ohne Weg"
+#define ED_PROBLEM_TRAP L"Autos kommen hier nicht mehr heraus"
+#define ED_PROBLEM_SEPARATE_PATH L"Getrennter Gehweg (%d Punkte)"
+#define ED_PROBLEM_SEPARATE_LANE L"Getrennte Fahrspur (%d Punkte)"
+#define ED_SEVERE \
+    L"Mit dieser Karte bleibt das Spiel beim Laden hängen:\n\n%ls\n\nGespeichert ist sie trotzdem. Mod-Kit starten?"
+#define ED_SAVED_SEVERE L"Gespeichert. Mit dieser Karte bleibt das Spiel aber beim Laden hängen:\n\n%ls"
 #define ED_HINT_SELECT L"Klicken: auswählen   Ziehen: verschieben   Rechte Maustaste: Karte bewegen   Mausrad: Zoom"
+#define ED_HINT_PATH L"Klicken: Punkt setzen oder auswählen   Rechtsklick: fertig   Rechts ziehen: Karte bewegen"
+#define ED_HINT_CROSSING L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen"
 #define ED_HINT_PLACE L"Klicken: %ls setzen   R: drehen   Esc: fertig"
 #define ED_STATUS_CELL L"Feld %d, %d   %ls"
 #define ED_STATUS_OCCUPIED L"Hier ist schon etwas."
