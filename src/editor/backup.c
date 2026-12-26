@@ -5,7 +5,7 @@
 
 #include "../messages.h"
 
-static const wchar_t* const EXTENSIONS[] = {L"txt", L"iso", L"tga", L"sfc", L"spr"};
+static const wchar_t* const EXTENSIONS[] = {L"txt", L"iso", L"tga", L"sfc", L"spr", L"nam"};
 enum { FILE_COUNT = sizeof EXTENSIONS / sizeof *EXTENSIONS };
 
 static void level_file(wchar_t* path, const wchar_t* kit_dir, const char* id, const wchar_t* extension) {

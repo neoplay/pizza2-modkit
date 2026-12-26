@@ -539,6 +539,22 @@
 #define ED_STATUS_SAVED L"Gespeichert: levels\\%hs.iso"
 #define ED_STATUS_SELECTED L"%d ausgewählt"
 
+/* Names of the citizens. */
+#define ED_MENU_PEOPLE L"&Namen der Einwohner …"
+#define ED_PEOPLE_TITLE L"Namen der Einwohner"
+#define ED_PEOPLE_FEMALE L"Vornamen, weiblich"
+#define ED_PEOPLE_MALE L"Vornamen, männlich"
+#define ED_PEOPLE_FAMILY L"Nachnamen"
+#define ED_PEOPLE_HINT                                                                                                        \
+    L"Ein Name pro Zeile, höchstens 7 Buchstaben wie in den Originalstädten. Das Spiel setzt Vor- und Nachnamen zufällig " \
+    L"zusammen."
+#define ED_PEOPLE_RESET L"Namen der Vorlage einsetzen"
+#define ED_PEOPLE_EMPTY L"Die Liste „%ls“ ist leer. Das Spiel braucht mindestens einen Namen."
+#define ED_PEOPLE_TOO_LONG L"„%ls“ ist zu lang. Höchstens %d Buchstaben sind möglich."
+#define ED_PEOPLE_BAD_LETTER L"„%ls“ enthält ein Zeichen, das das Spiel nicht darstellen kann."
+#define ED_PEOPLE_WRITE_FAILED L"Die Namen konnten nicht gespeichert werden."
+#define ED_PEOPLE_READ_FAILED L"Die Namen der Vorlage konnten nicht gelesen werden."
+
 /* Earlier versions and unsaved changes. */
 #define ED_MENU_VERSIONS L"&Frühere Version …"
 #define ED_VERSIONS_TITLE L"Frühere Versionen"

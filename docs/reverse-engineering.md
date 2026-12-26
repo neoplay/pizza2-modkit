@@ -44,6 +44,10 @@ City music (`Mus_City_<id>_<n>.wav`) and passers-by speech (`speech\<id>\`) are 
 engine opens `sound.pak` itself (`0x48b61f`) and ignored loose files in `sound\music\` and `Music\`, also with the
 switch at `0x48b62c` cleared. Custom levels therefore have no city music; recordings confirm this.
 
+`names_<id>.txt` has the sections `[SURNAME-FEMALE]` and `[SURNAME-MALE]` (first names) and `[NAME]` (family names), read by
+`sub_4471d0`. Lines beginning with `/` or `\\` are skipped. Names are cut off after 15 letters; none in the ten cities has more
+than 7. All three lists need at least one name. The game combines them at random (`sub_447500`).
+
 `sub_4184a0` reads the file into a structure of 0xc18 bytes, which is part of the city object at offset 4. `sub_421f50` starts
 a game. In the campaign (`0x581348` = 0) `sub_4190f0` copies population, difficulty, duration, headquarters levels and goals
 from there, while free play uses the setup screen. The number of opponents also counts in the campaign only.

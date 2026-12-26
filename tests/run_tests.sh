@@ -109,11 +109,12 @@ test_maps() {
     setup maps; new_game a
     WITH_SCREEN="xvfb-run -a" run_wine "$KIT/Pizza2-Mapeditor.exe" "--check=Z:${DIR//\//\\}"; report $? "map editor reads and writes all cities"
     sed 's/"znb"/"z00"/' "$KIT/levels/znb.txt" >"$KIT/levels/z00.txt"
-    cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"; echo preview >"$KIT/levels/z00.spr"
+    cp "$DIR/Isokarten/Lon.iso" "$KIT/levels/z00.iso"; echo ground >"$KIT/levels/z00.tga"; echo preview >"$KIT/levels/z00.spr"; echo Jäger >"$KIT/levels/z00.nam"
     modkit --resolution=1920x1080 --install
     cmp -s "$DIR/Isokarten/z00.iso" "$DIR/Isokarten/Lon.iso" && cmp -s "$DIR/Isokarten/znb.iso" "$DIR/Isokarten/Ber.iso" &&
-        [ "$(cat "$DIR/Backgrounds/z00.tga")" = ground ] && [ "$(cat "$DIR/sprites/maps/z00.spr")" = preview ]
-    report $? "levels with a map and ground of their own"
+        [ "$(cat "$DIR/Backgrounds/z00.tga")" = ground ] && [ "$(cat "$DIR/sprites/maps/z00.spr")" = preview ] &&
+        [ "$(iconv -f cp1252 -t utf8 "$DIR/daten/names_z00.txt" | tr -d '\r')" = Jäger ]
+    report $? "levels with a map, ground and names of their own"
 }
 
 for group in test_output test_user_files test_bad_input test_maps; do $group >"$WORK/$group.log" 2>&1 & done

@@ -21,6 +21,8 @@
 #include "network.h"
 #include "new_level.h"
 #include "palette.h"
+#include "people.h"
+#include "people_dialog.h"
 #include "preview.h"
 #include "report.h"
 #include "settings.h"
@@ -61,6 +63,7 @@ enum {
     CMD_SAVE,
     CMD_SETTINGS,
     CMD_VERSIONS,
+    CMD_PEOPLE,
     CMD_MODKIT,
     CMD_QUIT,
     CMD_UNDO,
@@ -697,6 +700,9 @@ static void on_command(int id, int code) {
         case CMD_NEW:
             new_level();
             break;
+        case CMD_PEOPLE:
+            if (canvas.document) people_dialog(window, font, dpi, kit_dir, game_dir, &document);
+            break;
         case CMD_VERSIONS:
             choose_version();
             break;
@@ -832,6 +838,7 @@ static void create_menu(void) {
     AppendMenuW(file_menu, MF_STRING, CMD_NEW, ED_MENU_NEW);
     AppendMenuW(file_menu, MF_POPUP, (UINT_PTR)open_menu, ED_MENU_OPEN);
     AppendMenuW(file_menu, MF_STRING, CMD_SETTINGS, ED_MENU_SETTINGS);
+    AppendMenuW(file_menu, MF_STRING, CMD_PEOPLE, ED_MENU_PEOPLE);
     AppendMenuW(file_menu, MF_STRING, CMD_SAVE, ED_MENU_SAVE);
     AppendMenuW(file_menu, MF_STRING, CMD_VERSIONS, ED_MENU_VERSIONS);
     AppendMenuW(file_menu, MF_STRING, CMD_MODKIT, ED_MENU_MODKIT);
@@ -1262,6 +1269,36 @@ static bool check_autosave(const wchar_t* dir) {
     return ok && !autosave_found(dir, "z01", &time) && !backup_exists(dir, "z01");
 }
 
+/* Names of all cities can be used, and changed ones come back from the file. */
+static bool check_people(const wchar_t* dir) {
+    People city, other, read;
+    int start, length;
+    bool ok = true;
+    for (int i = 0; ok && i < CITY_COUNT; i++) {
+        ok = people_read_city(game_dir, CITIES[i], &city);
+        for (int k = 0; ok && k < NAME_LISTS; k++) ok = people_check(city.lists[k], &start, &length) == NAMES_GOOD;
+        if (ok) people_free(&city);
+    }
+    ok = ok && people_check(L"\r\n  \r\n", &start, &length) == NAMES_EMPTY &&
+         people_check(L"Anna\r\n Friederike\r\n", &start, &length) == NAME_TOO_LONG && start == 7 && length == 10 &&
+         people_check(L"\u017bak", &start, &length) == NAME_BAD_LETTER &&
+         people_check(L"[NAME]", &start, &length) == NAME_BAD_LETTER;
+    if (!ok || !people_read_city(game_dir, "ber", &city) || !people_read_city(game_dir, "rom", &other)) return false;
+    wcscpy(other.lists[FAMILY_NAMES], L"\n  J\u00e4ger \n\nDe Luca");
+    ok = people_save(dir, "z02", &other, &city) && people_read(dir, game_dir, "z02", "ber", &read);
+    if (ok) {
+        ok = wcscmp(read.lists[FAMILY_NAMES], L"J\u00e4ger\r\nDe Luca\r\n") == 0 &&
+             wcscmp(read.lists[MALE_NAMES], other.lists[MALE_NAMES]) == 0 && people_count(read.lists[FAMILY_NAMES]) == 2;
+        people_free(&read);
+    }
+    wchar_t path[PATH_CAP];
+    format_path(path, PATH_CAP, L"%ls\\levels\\z02.nam", dir);
+    ok = ok && file_exists(path) && people_save(dir, "z02", &city, &city) && !file_exists(path);
+    people_free(&city);
+    people_free(&other);
+    return ok;
+}
+
 static void remove_folder(const wchar_t* path) {
     wchar_t pattern[PATH_CAP], child[PATH_CAP];
     WIN32_FIND_DATAW found;
@@ -1287,7 +1324,7 @@ static bool check_versions(void) {
     format_path(dir, PATH_CAP, L"%lspizza2-check-%lu", temp, GetCurrentProcessId());
     format_path(levels_dir, PATH_CAP, L"%ls\\levels", dir);
     if (!CreateDirectoryW(dir, NULL) || !CreateDirectoryW(levels_dir, NULL)) return false;
-    const bool ok = check_kept_versions() && check_backups(dir) && check_autosave(dir);
+    const bool ok = check_kept_versions() && check_backups(dir) && check_autosave(dir) && check_people(dir);
     remove_folder(dir); /* made just now */
     return ok;
 }
