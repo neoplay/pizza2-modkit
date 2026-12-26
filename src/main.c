@@ -19,12 +19,11 @@ enum { /* in the order of the Tab key */
        FEATURE_LEVELS,
        FEATURE_TEXTS,
        FEATURE_SPEED_KEYS,
-       FEATURE_REVERSE_DRAG,
        FEATURE_CRASH_LOG,
        FEATURE_COUNT
 };
-enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_RESOLUTION, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 500 }; /* without and with a usable game */
+enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_RESOLUTION, ID_EDITOR, ID_FEATURE = 20 };
+enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 474 }; /* without and with a usable game */
 
 /* Where an option stands: in one of two groups, from top to bottom. */
 enum { GROUP_PICTURE, GROUP_GAME };
@@ -38,13 +37,12 @@ static const struct {
     [FEATURE_LEVELS] = {L"levels", L"level", UI_LEVELS, TIP_LEVELS, GROUP_GAME, 0},
     [FEATURE_TEXTS] = {L"texts", L"texte", UI_TEXTS, TIP_TEXTS, GROUP_GAME, 1},
     [FEATURE_SPEED_KEYS] = {L"speed_keys", L"speed_keys", UI_SPEED_KEYS, TIP_SPEED_KEYS, GROUP_GAME, 2},
-    [FEATURE_REVERSE_DRAG] = {L"reverse_drag", L"reverse_drag", UI_REVERSE_DRAG, TIP_REVERSE_DRAG, GROUP_GAME, 3},
-    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 4},
+    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 3},
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
 static HWND window, game_dir_edit, resolution_edit, log_edit, status_text, feature_box[FEATURE_COUNT];
-static HWND play_button, install_button, remove_button;
+static HWND play_button, editor_button, install_button, remove_button;
 static HWND game_controls[24]; /* only shown with a usable game */
 static int game_control_count;
 static GameStatus status;
@@ -133,7 +131,6 @@ static bool read_options(Options* options) {
     options->levels = feature_checked(FEATURE_LEVELS);
     options->widescreen = feature_checked(FEATURE_WIDESCREEN);
     options->scaling = feature_checked(FEATURE_SCALING);
-    options->reverse_drag = feature_checked(FEATURE_REVERSE_DRAG);
     options->crash_log = feature_checked(FEATURE_CRASH_LOG);
     options->smooth = feature_checked(FEATURE_SMOOTH);
     options->speed_keys = feature_checked(FEATURE_SPEED_KEYS);
@@ -212,6 +209,16 @@ static void play(void) {
     if (launch_game()) log_line(MSG_LAUNCHED);
 }
 
+/* Shows the map editor, which reads the game folder from the settings. */
+static void open_editor(void) {
+    wchar_t path[PATH_CAP];
+    log_clear();
+    save_settings();
+    if (show_running(EDITOR_CLASS)) return;
+    format_path(path, PATH_CAP, L"%ls\\Pizza2-Mapeditor.exe", kit_dir);
+    if ((INT_PTR)ShellExecuteW(window, L"open", path, NULL, kit_dir, SW_SHOWNORMAL) <= 32) log_line(MSG_EDITOR_MISSING);
+}
+
 static void browse_for_game(void) {
     wchar_t path[PATH_CAP];
     BROWSEINFOW info;
@@ -236,6 +243,10 @@ static void on_command(int id, int code) {
             return;
         case ID_PLAY:
             play();
+            show_log();
+            break;
+        case ID_EDITOR:
+            open_editor();
             show_log();
             break;
         case ID_INSTALL:
@@ -327,7 +338,7 @@ static void create_controls(void) {
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
     status_text = add_control(L"STATIC", L"", SS_NOPREFIX, 16, 74, 528, 20, 0);
 
-    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 162, FIRST_ROW = TOP + 24, ROW = 26 };
+    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 136, FIRST_ROW = TOP + 24, ROW = 26 };
     add_game_control(L"BUTTON", UI_GROUP_PICTURE, BS_GROUPBOX, LEFT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     add_game_control(L"BUTTON", UI_GROUP_GAME, BS_GROUPBOX, RIGHT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     for (int i = 0; i < FEATURE_COUNT; i++) {
@@ -342,18 +353,20 @@ static void create_controls(void) {
     update_dependencies();
 
     read_setting(L"resolution", L"aufloesung", L"auto", text, 40);
-    add_game_control(L"STATIC", UI_RESOLUTION, 0, LEFT + 12, FIRST_ROW + 4 * ROW - 8, 90, 20, 0);
-    resolution_edit = add_game_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, LEFT + 106, FIRST_ROW + 4 * ROW - 12, 136,
+    add_game_control(L"STATIC", UI_RESOLUTION, 0, LEFT + 12, FIRST_ROW + 3 * ROW + 5, 90, 20, 0);
+    resolution_edit = add_game_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, LEFT + 106, FIRST_ROW + 3 * ROW + 1, 136,
                                        26, ID_RESOLUTION);
     add_tip(resolution_edit, TIP_RESOLUTION);
-    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 280, 170, 34, ID_INSTALL);
+    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 254, 170, 34, ID_INSTALL);
     add_tip(install_button, TIP_INSTALL);
-    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 280, 170, 34, ID_REMOVE);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 254, 170, 34, ID_REMOVE);
     add_tip(remove_button, TIP_REMOVE);
-    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 328, 528, 2, 0);
-    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 342, 528, 40, ID_PLAY);
+    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 302, 528, 2, 0);
+    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 316, 350, 40, ID_PLAY);
+    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 316, 168, 40, ID_EDITOR);
+    add_tip(editor_button, TIP_EDITOR);
     log_edit =
-        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 396, 528, 90, 0);
+        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 370, 528, 90, 0);
     update_state();
 }
 
@@ -369,7 +382,7 @@ static int run_window(HINSTANCE instance) {
     memset(&class_info, 0, sizeof class_info);
     class_info.lpfnWndProc = window_proc;
     class_info.hInstance = instance;
-    class_info.lpszClassName = L"Pizza2Modkit";
+    class_info.lpszClassName = MODKIT_CLASS;
     class_info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
     class_info.hCursor = LoadCursor(NULL, IDC_ARROW);
     class_info.hIcon = LoadIcon(NULL, IDI_APPLICATION);
@@ -393,12 +406,12 @@ static int run_window(HINSTANCE instance) {
 }
 
 /* ---- command line, used by the tests ----
-   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag,crash_log,smooth,speed_keys]
+   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,crash_log,smooth,speed_keys]
    [--force-widescreen]
    --install | --remove | --status     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
     enum { NOTHING, INSTALL, REMOVE, STATUS } action = NOTHING;
-    Options options = {true, true, true, true, true, true, true, true, 0, 0};
+    Options options = {true, true, true, true, true, true, true, 0, 0};
     const wchar_t* resolution = L"auto";
     bool force_widescreen = false, ok = false;
     for (int i = 1; i < count; i++) {
@@ -413,7 +426,6 @@ static int run_command_line(int count, wchar_t** arguments) {
             if (wcsstr(argument, L"levels")) options.levels = false;
             if (wcsstr(argument, L"widescreen")) options.widescreen = false;
             if (wcsstr(argument, L"scaling")) options.scaling = false;
-            if (wcsstr(argument, L"reverse_drag")) options.reverse_drag = false;
             if (wcsstr(argument, L"crash_log")) options.crash_log = false;
             if (wcsstr(argument, L"smooth")) options.smooth = false;
             if (wcsstr(argument, L"speed_keys")) options.speed_keys = false;

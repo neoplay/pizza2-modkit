@@ -23,7 +23,7 @@ The mod-kit checks the program before it changes anything and tells you if anoth
 
 After changing options or levels, **Aktualisieren** ("Update") brings them into the game.
 
-`Pizza2-Mapeditor.exe` in the same folder edits the maps of your own levels. Install them with the mod-kit afterwards.
+**Mapeditor** opens `Pizza2-Mapeditor.exe` from the same folder, which edits the maps of your own levels. Install them with the mod-kit afterwards.
 
 The user interface is in German, like the game.
 

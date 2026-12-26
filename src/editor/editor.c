@@ -515,6 +515,7 @@ static void start_modkit(void) {
         format_path(text, 1400, ED_SEVERE, problem);
         if (MessageBoxW(window, text, ED_TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;
     }
+    if (show_running(MODKIT_CLASS)) return;
     format_path(path, PATH_CAP, L"%ls\\" MODKIT_EXE, kit_dir);
     ShellExecuteW(window, L"open", path, NULL, kit_dir, SW_SHOWNORMAL);
 }
@@ -863,7 +864,7 @@ static void create_window(HINSTANCE instance) {
     info.lpszClassName = L"Pizza2Overview";
     RegisterClassW(&info);
     info.lpfnWndProc = window_proc;
-    info.lpszClassName = L"Pizza2Mapeditor";
+    info.lpszClassName = EDITOR_CLASS;
     info.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     info.hIcon = LoadIcon(NULL, IDI_APPLICATION);
     RegisterClassW(&info);

@@ -386,15 +386,6 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     return !p->failed;
 }
 
-/* Right-button drag: the view normally follows the mouse, reversed the map does. The game has this as
-   an option but forgets it on exit, so the meaning of the unticked option is swapped instead. */
-static bool reverse_drag_direction(Patcher* p) {
-    uint8_t* branch = at(p, 0x425581); /* je, after: cmp dword [581230h], ebx */
-    if (memcmp(branch - 6, "\x39\x1d\x30\x12\x58\x00\x74\x1c", 8) != 0) return false;
-    *branch = JNE;
-    return true;
-}
-
 /* Lets the program load a library before anything else. It starts normally if the file is missing. Of several libraries, the
    one added last comes first. */
 static bool load_library_at_start(Patcher* p, const char* library) {
@@ -467,7 +458,6 @@ static void use_sounds_of_base_city(Patcher* p) {
 bool patch_executable(Buffer* exe, const Patches* patches) {
     Patcher p = {exe, CODE_CAVE, false};
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
-    if (patches->reverse_drag && !reverse_drag_direction(&p)) return false;
     if (patches->crash_log && !load_library_at_start(&p, CRASH_LOG_LIBRARY)) return false;
     if (patches->speed_keys && !load_library_at_start(&p, SPEED_LIBRARY)) return false;
     if (patches->width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(patches->width - ORIGINAL_WIDTH))) return false;

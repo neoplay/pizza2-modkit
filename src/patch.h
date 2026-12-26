@@ -17,7 +17,7 @@ int picture_width(int screen_width, int screen_height);
 /* What to change in the executable. */
 typedef struct {
     int width; /* of the game picture */
-    bool reverse_drag, crash_log;
+    bool crash_log;
     bool level_sounds; /* own levels sound like their base cities */
     bool smooth;       /* draws the city up to 60 times a second instead of 12 */
     bool speed_keys;

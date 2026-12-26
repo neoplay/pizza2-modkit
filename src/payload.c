@@ -394,8 +394,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    const Patches patches = {width,           options->reverse_drag, options->crash_log,
-                             options->levels, options->smooth,       options->speed_keys};
+    const Patches patches = {width, options->crash_log, options->levels, options->smooth, options->speed_keys};
     if (!patch_executable(&exe, &patches)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);

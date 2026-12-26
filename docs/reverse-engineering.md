@@ -125,7 +125,7 @@ American version of the game, had the idea and showed where to look.
 
 `0x42557b` applies right-button drags: the deltas at `0x580ef8`/`0x580efc` are added to the view position, or
 subtracted if `0x581230` is set. That flag belongs to the in-game option "Scrollrichtung umkehren" and is not
-saved. The patch swaps the branch at `0x425581`, so the option still toggles between both directions.
+saved.
 
 ## Crash reports
 

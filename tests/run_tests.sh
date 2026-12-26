@@ -70,7 +70,7 @@ test_output() {
     report $? "without speed and smooth picture the game keeps its pace"
     modkit --resolution=1920x1080 --without=levels --install
     sounds && [ ! -e "$DIR/daten/znb.ini" ]; report $? "without levels the sounds stay as they are"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag,crash_log,smooth,speed_keys --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,crash_log,smooth,speed_keys --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 4 ]; report $? "everything off leaves executable, manifest and cnc-ddraw"
     modkit --resolution=1920x1080 --install; grep -q "^windowed=true" "$DIR/ddraw.ini"; report $? "scaling can be turned on again"
     [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ]; report $? "crash logger and speed keys are installed"

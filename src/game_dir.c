@@ -21,3 +21,13 @@ bool find_game(const wchar_t* kit_dir, wchar_t* game_dir) {
     wcscpy(game_dir, folder);
     return true;
 }
+
+bool show_running(const wchar_t* window_class) {
+    HWND running = FindWindowW(window_class, NULL);
+    if (!running) return false;
+    if (IsIconic(running)) ShowWindow(running, SW_RESTORE);
+    HWND front = GetLastActivePopup(running); /* a dialog may be open */
+    BringWindowToTop(front);
+    SetForegroundWindow(front);
+    return true;
+}
