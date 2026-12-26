@@ -199,13 +199,29 @@ static HWND add_control(const wchar_t* class_name, const wchar_t* text, DWORD st
     return control;
 }
 
+static bool contains_game(const wchar_t* folder) {
+    wchar_t path[PATH_CAP];
+    format_path(path, PATH_CAP, L"%ls\\pizza2.exe", folder);
+    return file_exists(path);
+}
+
+/* Looks next to the mod-kit and in the default folder of the game's setup. */
+static void find_game(void) {
+    wchar_t programs[MAX_PATH], folder[PATH_CAP];
+    if (contains_game(kit_dir)) {
+        wcscpy(game_dir, kit_dir);
+        return;
+    }
+    /* C:\Program Files (x86) on 64-bit Windows, because this is a 32-bit program */
+    if (SHGetFolderPathW(NULL, CSIDL_PROGRAM_FILES, NULL, SHGFP_TYPE_CURRENT, programs) != S_OK) return;
+    format_path(folder, PATH_CAP, L"%ls\\Software2000\\Pizza Connection 2", programs);
+    if (contains_game(folder)) wcscpy(game_dir, folder);
+}
+
 static void create_controls(void) {
     wchar_t text[PATH_CAP];
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
-    if (!*game_dir) {
-        format_path(text, PATH_CAP, L"%ls\\pizza2.exe", kit_dir);
-        if (file_exists(text)) wcscpy(game_dir, kit_dir);
-    }
+    if (!*game_dir) find_game();
     add_control(L"STATIC", UI_GAME_DIR, 0, 16, 14, 400, 20, 0);
     game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 36, 410, 26, 0);
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
