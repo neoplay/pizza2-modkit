@@ -1,6 +1,7 @@
 #include "canvas.h"
 
 #include "composites.h"
+#include "overlap.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -16,6 +17,7 @@ enum { ZOOM_COUNT = sizeof ZOOMS / sizeof *ZOOMS };
 
 static const COLORREF NETWORK_COLOURS[NETWORK_COUNT] = {RGB(40, 230, 60), RGB(255, 60, 60)};
 #define CROSSING_COLOUR RGB(255, 225, 0)
+#define OVERLAP_COLOUR RGB(255, 240, 0)
 #define GRID_COLOUR RGB(120, 120, 120)
 
 static void notify(const Canvas* canvas, int code) {
@@ -415,7 +417,7 @@ static void end_stroke(Canvas* canvas) { ground_paint_crossings(canvas, canvas->
 
 /* ---- painting ---- */
 
-HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, bool warn) {
+HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, Tint tint) {
     BITMAPINFO info;
     memset(&info, 0, sizeof info);
     info.bmiHeader.biSize = sizeof info.bmiHeader;
@@ -439,20 +441,85 @@ HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, bool w
                 }
             if (count == 0) count = 1;
             for (int c = 0; c < 4; c++) sum[c] /= count;
-            if (warn) sum[0] /= 3, sum[1] /= 3, sum[2] = (sum[2] + 2 * sum[3]) / 3;
+            if (tint != TINT_NONE) sum[0] /= 3, sum[2] = (sum[2] + 2 * sum[3]) / 3;
+            if (tint == TINT_BLOCKED) sum[1] /= 3;
+            if (tint == TINT_OVERLAP) sum[1] = (sum[1] + sum[3]) / 3;
             pixels[y * width + x] = sum[3] << 24 | sum[2] << 16 | sum[1] << 8 | sum[0];
         }
     }
     return bitmap;
 }
 
-static void draw_ghost(const Canvas* canvas, HDC dc, int object, int cell, bool valid) {
+static HGDIOBJ use_pen(HDC dc, int width, COLORREF colour) { return SelectObject(dc, CreatePen(PS_SOLID, width, colour)); }
+static void drop_pen(HDC dc, HGDIOBJ old) { DeleteObject(SelectObject(dc, old)); }
+
+static int overlapped_by_part(const Canvas* canvas, int object, int cell, const bool* ignored) {
+    return cell < 0 ? -1 : overlap_next(&canvas->document->map, canvas->assets, object, cell, ignored, -1);
+}
+
+static int overlapped_by_brush(const Canvas* canvas, int cell) {
+    Part parts[MAX_PARTS];
+    const int count = composite_parts(canvas->brush, parts);
+    int other = -1;
+    for (int i = 0; i < count && other < 0; i++)
+        other = overlapped_by_part(canvas, parts[i].object, composite_cell(&canvas->document->map, cell, &parts[i]), NULL);
+    return other;
+}
+
+static int overlapped_by_dragged(const Canvas* canvas, int target) {
+    const Map* map = &canvas->document->map;
+    int other = -1;
+    for (int cell = 0; target >= 0 && other < 0 && cell < cell_count(canvas); cell++)
+        if (canvas->selected[cell])
+            other = overlapped_by_part(canvas, map->tiles[cell].object, shifted_cell(map, cell, canvas->drag_cell, target),
+                                       canvas->selected);
+    return other;
+}
+
+int canvas_overlapped_cell(const Canvas* canvas) {
+    const int cell = canvas->document ? canvas_cell_under_mouse(canvas) : -1;
+    if (cell < 0) return -1;
+    if (canvas->brush != NO_OBJECT) return overlapped_by_brush(canvas, cell);
+    return canvas->drag == DRAG_OBJECTS && canvas->dragged ? overlapped_by_dragged(canvas, drop_cell(canvas)) : -1;
+}
+
+static void draw_ground(const Canvas* canvas, HDC dc, const POINT corners[4]) {
+    POINT points[4];
+    for (int i = 0; i < 4; i++) points[i] = canvas_to_window(canvas, corners[i].x, corners[i].y);
+    Polygon(dc, points, 4);
+}
+
+/* Shows the ground that the object shares with others, and the footprints of those. */
+static void draw_overlaps(const Canvas* canvas, HDC dc, int object, int cell, const bool* ignored) {
+    const Map* map = &canvas->document->map;
+    int other = -1;
+    if (cell < 0) return;
+    HGDIOBJ old_pen = use_pen(dc, 2, OVERLAP_COLOUR), old_brush = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    HBRUSH shared_ground = CreateHatchBrush(HS_DIAGCROSS, OVERLAP_COLOUR);
+    SetBkMode(dc, TRANSPARENT);
+    while ((other = overlap_next(map, canvas->assets, object, cell, ignored, other)) >= 0) {
+        Footprint common;
+        POINT corners[4];
+        overlap_between(map, canvas->assets, object, cell, map->tiles[other].object, other, &common);
+        scene_footprint(map, canvas->assets, map->tiles[other].object, other, corners);
+        draw_ground(canvas, dc, corners);
+        scene_ground(map, &common, cell, corners);
+        SelectObject(dc, shared_ground);
+        draw_ground(canvas, dc, corners);
+        SelectObject(dc, GetStockObject(NULL_BRUSH));
+    }
+    SelectObject(dc, old_brush);
+    DeleteObject(shared_ground);
+    drop_pen(dc, old_pen);
+}
+
+static void draw_ghost(const Canvas* canvas, HDC dc, int object, int cell, Tint tint) {
     const Sprite* sprite = assets_sprite(canvas->assets, object);
     const RECT place = scene_object_area(&canvas->document->map, canvas->assets, object, cell);
     if (!sprite) return;
     const POINT corner = canvas_to_window(canvas, place.left, place.top);
     const int width = max(1, (int)(sprite->width * canvas->zoom)), height = max(1, (int)(sprite->height * canvas->zoom));
-    HBITMAP bitmap = canvas_object_bitmap(sprite, width, height, !valid);
+    HBITMAP bitmap = canvas_object_bitmap(sprite, width, height, tint);
     HDC source = CreateCompatibleDC(dc);
     HGDIOBJ old = SelectObject(source, bitmap);
     const BLENDFUNCTION blend = {AC_SRC_OVER, 0, GHOST_ALPHA, AC_SRC_ALPHA};
@@ -469,9 +536,6 @@ static void draw_cell(const Canvas* canvas, HDC dc, int cell) {
     corners[4] = corners[0];
     Polyline(dc, corners, 5);
 }
-
-static HGDIOBJ use_pen(HDC dc, int width, COLORREF colour) { return SelectObject(dc, CreatePen(PS_SOLID, width, colour)); }
-static void drop_pen(HDC dc, HGDIOBJ old) { DeleteObject(SelectObject(dc, old)); }
 
 static void draw_grid(const Canvas* canvas, HDC dc) {
     const Map* map = &canvas->document->map;
@@ -550,12 +614,14 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
     const bool moving = canvas->drag == DRAG_OBJECTS && canvas->dragged;
     HGDIOBJ old = use_pen(dc, 2, SELECTION_COLOUR);
     const int target = moving ? drop_cell(canvas) : -1;
+    const Tint moved_tint = moving && overlapped_by_dragged(canvas, target) >= 0 ? TINT_OVERLAP : TINT_NONE;
     for (int cell = 0; canvas->selected_count > 0 && cell < cell_count(canvas); cell++) {
         if (!canvas->selected[cell]) continue;
         const int object = map->tiles[cell].object;
         if (moving) {
             const int place = target < 0 ? -1 : shifted_cell(map, cell, canvas->drag_cell, target);
-            if (place >= 0) draw_ghost(canvas, dc, object, place, can_drop(canvas, cell, target));
+            if (place >= 0)
+                draw_ghost(canvas, dc, object, place, !can_drop(canvas, cell, target) ? TINT_BLOCKED : moved_tint);
             continue;
         }
         draw_cell(canvas, dc, cell);
@@ -566,15 +632,26 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
         const RECT frame = {a.x, a.y, b.x, b.y};
         DrawFocusRect(dc, &frame);
     }
+    for (int cell = 0; canvas->selected_count > 0 && cell < cell_count(canvas); cell++)
+        if (canvas->selected[cell])
+            draw_overlaps(canvas, dc, map->tiles[cell].object,
+                          moving && target >= 0 ? shifted_cell(map, cell, canvas->drag_cell, target)
+                          : moving              ? -1
+                                                : cell,
+                          moving ? canvas->selected : NULL);
     const int cell = canvas_cell_under_mouse(canvas);
     if (canvas->brush != NO_OBJECT && cell >= 0 && canvas->drag != DRAG_VIEW) {
         Part parts[MAX_PARTS];
         const int count = composite_parts(canvas->brush, parts);
-        const bool fits = building_fits(map, canvas->brush, cell, map->tiles);
+        const Tint tint = !building_fits(map, canvas->brush, cell, map->tiles) ? TINT_BLOCKED
+                          : overlapped_by_brush(canvas, cell) >= 0             ? TINT_OVERLAP
+                                                                               : TINT_NONE;
         for (int depth = -2 * MAX_PARTS; depth <= 2 * MAX_PARTS; depth++) /* back to front */
             for (int i = 0; i < count; i++)
                 if (parts[i].columns + parts[i].rows == depth && composite_cell(map, cell, &parts[i]) >= 0)
-                    draw_ghost(canvas, dc, parts[i].object, composite_cell(map, cell, &parts[i]), fits);
+                    draw_ghost(canvas, dc, parts[i].object, composite_cell(map, cell, &parts[i]), tint);
+        for (int i = 0; i < count; i++)
+            draw_overlaps(canvas, dc, parts[i].object, composite_cell(map, cell, &parts[i]), NULL);
         draw_cell(canvas, dc, cell);
     }
     if (canvas->tool == TOOL_CROSSINGS && cell >= 0) draw_cell(canvas, dc, cell);

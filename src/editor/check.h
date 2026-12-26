@@ -2,17 +2,19 @@
 #ifndef CHECK_H
 #define CHECK_H
 
+#include "assets.h"
 #include "map.h"
 
 typedef enum {
-    PROBLEM_FEW_LANES,    /* value: number of cars that find a place; the game hangs */
-    PROBLEM_MISSING,      /* value: BuildingKind; the game crashes or hangs, for some kinds only after days */
-    PROBLEM_NO_FOOTPATH,  /* building that cannot be reached; the game hangs */
-    PROBLEM_TOO_FEW,      /* value: BuildingKind, amount: how many there are; something of the game is lacking */
-    PROBLEM_NO_CROSSING,  /* value: number of cells where people cross a lane without a zebra crossing */
-    PROBLEM_DEAD_END,     /* cars get stuck, or a point of a footpath without any link */
-    PROBLEM_TRAP,         /* cars find in, but not out */
-    PROBLEM_SEPARATE_PART /* value: number of nodes */
+    PROBLEM_FEW_LANES,     /* value: number of cars that find a place; the game hangs */
+    PROBLEM_MISSING,       /* value: BuildingKind; the game crashes or hangs, for some kinds only after days */
+    PROBLEM_NO_FOOTPATH,   /* building that cannot be reached; the game hangs */
+    PROBLEM_TOO_FEW,       /* value: BuildingKind, amount: how many there are; something of the game is lacking */
+    PROBLEM_NO_CROSSING,   /* value: number of cells where people cross a lane without a zebra crossing */
+    PROBLEM_DEAD_END,      /* cars get stuck, or a point of a footpath without any link */
+    PROBLEM_TRAP,          /* cars find in, but not out */
+    PROBLEM_SEPARATE_PART, /* value: number of nodes */
+    PROBLEM_OVERLAP        /* value: main object of the other building; only looks wrong */
 } ProblemKind;
 
 /* Kinds of buildings with a meaning in the game. The game cannot do without the first ones. */
@@ -60,7 +62,7 @@ enum { MAX_PROBLEMS = 200, CARS_WANTED = 100 };
 bool check_enough_lanes(const Map* map, const Network* lanes);
 
 /* Returns the number of problems, the most serious ones first. */
-int check_map(const Map* map, Problem problems[MAX_PROBLEMS]);
+int check_map(const Map* map, Assets* assets, Problem problems[MAX_PROBLEMS]);
 
 bool problem_is_severe(const Problem* problem); /* the game crashes or hangs */
 

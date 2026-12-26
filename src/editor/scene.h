@@ -31,6 +31,8 @@ void scene_cell_outline(const Map* map, int cell, POINT corners[4]);
 int scene_object_at(const Scene* scene, const Map* map, Assets* assets, int x, int y);
 
 /* Corners of the ground that an object covers, clockwise from the back, in the ground picture. */
+/* Corners of a piece of ground, given relative to a cell. */
+void scene_ground(const Map* map, const Footprint* ground, int cell, POINT corners[4]);
 void scene_footprint(const Map* map, Assets* assets, int object, int cell, POINT corners[4]);
 
 /* Everything that has to be drawn again when the object changes. */

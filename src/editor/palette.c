@@ -126,7 +126,7 @@ void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
     if (sprite) {
         const double scale = min(1.0, min((double)box * 1.4 / sprite->width, (double)box / sprite->height));
         const int width = max(1, (int)(sprite->width * scale)), height = max(1, (int)(sprite->height * scale));
-        HBITMAP bitmap = canvas_object_bitmap(sprite, width, height, false);
+        HBITMAP bitmap = canvas_object_bitmap(sprite, width, height, TINT_NONE);
         HDC source = CreateCompatibleDC(item->hDC);
         HGDIOBJ old = SelectObject(source, bitmap);
         const BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};

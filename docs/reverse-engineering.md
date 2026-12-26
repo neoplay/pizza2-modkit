@@ -206,7 +206,8 @@ Rio lacks a part.
 How much ground an object covers is not in the map or this list. Pictures are drawn as if every object stood on 3 x 3 cells
 around its own, and none covers more. The exact footprint follows from the lower edge of the picture (`find_footprint` in
 `src/editor/assets.c`). In all ten cities at most 0.1 % of the paths and lanes run through a building's footprint, compared
-to 8 to 21 % when they are moved by a few cells.
+to 8 to 21 % when they are moved by a few cells. The footprints of two buildings never overlap in any city;
+small things such as fences and lamps often stand partly in others.
 
 ## Widescreen
 

@@ -1,6 +1,8 @@
 #include "check.h"
 
+#include "composites.h"
 #include "network.h"
+#include "overlap.h"
 #include "surface.h"
 
 #include <limits.h>
@@ -279,7 +281,30 @@ static int by_severity(const void* a, const void* b) {
     return x->value != y->value && x->network == NETWORK_COUNT && x->cell < 0 ? x->value - y->value : x->cell - y->cell;
 }
 
-int check_map(const Map* map, Problem problems[MAX_PROBLEMS]) {
+/* Each pair of buildings is reported once, however many parts they have. */
+static void check_overlaps(const Map* map, Assets* assets, List* list) {
+    enum { MAX_OTHERS = 16 };
+    for (int cell = 0; cell < map->columns * map->rows; cell++) {
+        int cells[MAX_PARTS], others[MAX_OTHERS], other_count = 0;
+        const int count = map->tiles[cell].object == NO_OBJECT ? 0 : composite_cells(map, cell, cells);
+        if (count == 0 || cells[0] != cell || assets_class(assets, map->tiles[cell].object) != CLASS_BUILDING) continue;
+        for (int i = 0; i < count; i++) {
+            const int object = map->tiles[cells[i]].object;
+            int other = -1;
+            while ((other = overlap_next(map, assets, object, cells[i], NULL, other)) >= 0) {
+                int other_cells[MAX_PARTS], k = 0;
+                if (assets_class(assets, map->tiles[other].object) != CLASS_BUILDING) continue;
+                composite_cells(map, other, other_cells);
+                while (k < other_count && others[k] != other_cells[0]) k++;
+                if (other_cells[0] <= cell || k < other_count || other_count == MAX_OTHERS) continue;
+                others[other_count++] = other_cells[0];
+                report(list, PROBLEM_OVERLAP, NETWORK_COUNT, cell, map->tiles[other_cells[0]].object);
+            }
+        }
+    }
+}
+
+int check_map(const Map* map, Assets* assets, Problem problems[MAX_PROBLEMS]) {
     List list = {problems, 0};
     check_car_places(map, &list);
     check_kinds(map, &list);
@@ -287,6 +312,7 @@ int check_map(const Map* map, Problem problems[MAX_PROBLEMS]) {
     check_buildings(map, &list);
     check_ways(&map->networks[CAR_LANES], CAR_LANES, &list);
     check_ways(&map->networks[FOOTPATHS], FOOTPATHS, &list);
+    check_overlaps(map, assets, &list);
     qsort(problems, (size_t)list.count, sizeof *problems, by_severity);
     return list.count;
 }

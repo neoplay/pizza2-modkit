@@ -155,6 +155,7 @@ void report_update(const Map* map, const Problem* problems, int problem_count) {
         add_problems(problems, problem_count, PROBLEM_SEPARATE_PART, ED_REPORT_PARTS, ED_FOR_PARTS);
         add_heading(ED_REPORT_RECOMMENDED, ED_REPORT_RECOMMENDED_MEANING);
         for (int measure = KIND_COUNT; measure < MEASURE_COUNT; measure++) add_measure(values, measure, false);
+        add_problems(problems, problem_count, PROBLEM_OVERLAP, ED_REPORT_OVERLAPS, ED_FOR_OVERLAPS);
     }
     for (int i = 0; i < report.row_count; i++) found[report.rows[i].rating]++;
     format_path(text, 200, ED_REPORT_SUMMARY, found[SEVERE], found[LACK], found[REMARK], found[GOOD]);

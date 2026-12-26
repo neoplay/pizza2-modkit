@@ -42,6 +42,8 @@ typedef struct Canvas {
 } Canvas;
 
 /* Notifications to the parent window, sent as WM_COMMAND with the canvas as sender. */
+typedef enum { TINT_NONE, TINT_OVERLAP, TINT_BLOCKED } Tint;
+
 enum { CANVAS_CHANGED = 1, CANVAS_POINTED, CANVAS_VIEW_MOVED, CANVAS_BRUSH_CHANGED };
 
 bool canvas_register(HINSTANCE instance);
@@ -73,7 +75,10 @@ RECT canvas_drag_frame(const Canvas* canvas);
 POINT canvas_to_window(const Canvas* canvas, double x, double y);
 void canvas_draw_arrow(HDC dc, POINT from, POINT to); /* in the middle of a line */
 
+/* Cell of an object that overlaps with what is being placed or moved, or -1. */
+int canvas_overlapped_cell(const Canvas* canvas);
+
 /* Picture of an object with alpha channel, for AlphaBlend. The caller deletes it. */
-HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, bool warn);
+HBITMAP canvas_object_bitmap(const Sprite* sprite, int width, int height, Tint tint);
 
 #endif

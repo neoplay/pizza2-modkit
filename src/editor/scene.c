@@ -64,18 +64,22 @@ void scene_cell_outline(const Map* map, int cell, POINT corners[4]) {
     corners[3] = (POINT){top.x - map->cell_width / 2, top.y + map->cell_height / 2};
 }
 
-void scene_footprint(const Map* map, Assets* assets, int object, int cell, POINT corners[4]) {
-    const Sprite* sprite = assets_sprite(assets, object);
-    const Footprint whole = {-0.5, -0.5, 0.5, 0.5}, footprint = sprite ? sprite->footprint : whole;
+void scene_ground(const Map* map, const Footprint* ground, int cell, POINT corners[4]) {
     const POINT position = map_cell_position(map, cell);
     const double x = position.x - map->ground_x + map->cell_width / 2,
                  y = position.y - map->ground_y + map->cell_height * 1.5;
-    const double columns[4] = {footprint.column_min, footprint.column_max, footprint.column_max, footprint.column_min};
-    const double rows[4] = {footprint.row_min, footprint.row_min, footprint.row_max, footprint.row_max};
+    const double columns[4] = {ground->column_min, ground->column_max, ground->column_max, ground->column_min};
+    const double rows[4] = {ground->row_min, ground->row_min, ground->row_max, ground->row_max};
     for (int i = 0; i < 4; i++) {
         corners[i].x = (LONG)floor(x + (columns[i] - rows[i]) * map->cell_width / 2 + 0.5);
         corners[i].y = (LONG)floor(y + (columns[i] + rows[i]) * map->cell_height / 2 + 0.5);
     }
+}
+
+void scene_footprint(const Map* map, Assets* assets, int object, int cell, POINT corners[4]) {
+    const Sprite* sprite = assets_sprite(assets, object);
+    const Footprint whole = {-0.5, -0.5, 0.5, 0.5};
+    scene_ground(map, sprite ? &sprite->footprint : &whole, cell, corners);
 }
 
 RECT scene_touched_area(const Map* map, Assets* assets, int object, int cell) {

@@ -136,6 +136,11 @@ static void update_status(void) {
         object_title(&assets, object, name, NAME_SIZE);
         format_path(text, 300, ED_STATUS_CELL, cell % document.map.columns, cell / document.map.columns,
                     canvas.brush != NO_OBJECT && object != NO_OBJECT ? ED_STATUS_OCCUPIED : name);
+        const int overlapped = canvas_overlapped_cell(&canvas);
+        if (overlapped >= 0 && (canvas.brush == NO_OBJECT || object == NO_OBJECT)) {
+            object_title(&assets, document.map.tiles[overlapped].object, name, NAME_SIZE);
+            format_path(text, 300, ED_STATUS_OVERLAP, name);
+        }
     }
     SendMessageW(status, SB_SETTEXTW, 1, (LPARAM)text);
     *text = 0;
@@ -241,6 +246,10 @@ static void describe_problem(const Problem* problem, wchar_t* text, size_t capac
         case PROBLEM_TRAP:
             wcscpy(text, ED_PROBLEM_TRAP);
             break;
+        case PROBLEM_OVERLAP:
+            object_title(&assets, problem->value, name, NAME_SIZE);
+            format_path(text, capacity, ED_PROBLEM_OVERLAP, name);
+            break;
         case PROBLEM_SEPARATE_PART:
             format_path(text, capacity, lanes ? ED_PROBLEM_SEPARATE_LANE : ED_PROBLEM_SEPARATE_PATH, problem->value);
             break;
@@ -257,7 +266,7 @@ static void find_problems(void) {
     wchar_t text[120], row[130];
     int severe = 0;
     KillTimer(window, TIMER_CHECK);
-    problem_count = canvas.document ? check_map(&document.map, problems) : 0;
+    problem_count = canvas.document ? check_map(&document.map, &assets, problems) : 0;
     while (severe < problem_count && problem_is_severe(&problems[severe])) severe++;
     SendMessageW(problem_list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(problem_list, LB_RESETCONTENT, 0, 0);
@@ -933,7 +942,7 @@ static bool check_editing(Map* map) {
         ok = ok && added == original.count && network_linked(&network, from, added) && network_linked(&network, added, to) &&
              !network_linked(&network, from, to) && network_linked(&network, to, added) == (kind == FOOTPATHS);
         document_apply_network(&edited, kind, network);
-        ok = ok && check_map(&edited.map, problems) == 0;
+        ok = ok && check_map(&edited.map, &assets, problems) == 0;
 
         network = network_copy(&edited.map.networks[kind]);
         network_dissolve(map, &network, kind, added);
@@ -943,7 +952,7 @@ static bool check_editing(Map* map) {
         network = network_copy(&edited.map.networks[kind]);
         network.count = 0; /* neither cars nor people have a place now */
         document_apply_network(&edited, kind, network);
-        ok = ok && check_map(&edited.map, problems) > 0 && problem_is_severe(&problems[0]);
+        ok = ok && check_map(&edited.map, &assets, problems) > 0 && problem_is_severe(&problems[0]);
         while (document_undo(&edited)) {
         }
         ok = ok && same_network(&edited.map.networks[kind], &original);
@@ -953,8 +962,18 @@ static bool check_editing(Map* map) {
     Map bare = edited.map;
     bare.tiles = malloc((size_t)bare.columns * bare.rows * sizeof *bare.tiles);
     for (int cell = 0; cell < bare.columns * bare.rows; cell++) bare.tiles[cell] = (Tile){NO_OBJECT, false};
-    ok = ok && check_map(&bare, problems) >= KIND_COUNT && problem_is_severe(&problems[REQUIRED_KINDS - 1]) &&
+    ok = ok && check_map(&bare, &assets, problems) >= KIND_COUNT && problem_is_severe(&problems[REQUIRED_KINDS - 1]) &&
          !problem_is_severe(&problems[REQUIRED_KINDS]);
+    /* two empty restaurants, first in each other and then apart */
+    const int middle_cell = bare.rows / 2 * bare.columns + bare.columns / 2;
+    int count;
+    bare.tiles[middle_cell].object = bare.tiles[middle_cell + 1].object = 2124;
+    count = check_map(&bare, &assets, problems);
+    ok = ok && problems[count - 1].kind == PROBLEM_OVERLAP && problems[count - 2].kind != PROBLEM_OVERLAP;
+    bare.tiles[middle_cell + 1].object = NO_OBJECT;
+    bare.tiles[middle_cell + 3].object = 2124;
+    count = check_map(&bare, &assets, problems);
+    ok = ok && problems[count - 1].kind != PROBLEM_OVERLAP;
     free(bare.tiles);
     *map = edited.map; /* the networks may have moved */
     memset(&edited.map, 0, sizeof edited.map);
@@ -1108,7 +1127,7 @@ static bool check_city(const char* city) {
     if (ok) {
         ok = map_save(&map, &assets.objects, &first) && first.size == file.size;
         /* the rules have to accept the original cities */
-        ok = ok && check_map(&map, problems) == 0 && check_offered(&map) && check_composites(&map) &&
+        ok = ok && check_map(&map, &assets, problems) == 0 && check_offered(&map) && check_composites(&map) &&
              check_footprints(&map) && check_editing(&map);
         map_free(&map);
     }
