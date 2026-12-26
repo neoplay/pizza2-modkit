@@ -110,7 +110,8 @@ to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
 - `BG001.spr` is the HUD frame. Its gadgets have fixed positions; those of the right-hand group are listed in
   `src/hud_table.h`.
 - The minimap window is created at `0x42190e`.
-- The picture on the options page (`OP_BACK.<id>.spr`) is a gadget created at `0x53b7e8`.
+- The picture on the options page (`OP_BACK.<id>.spr`) is a gadget at x=0, created at `0x53b7e8`. In
+  widescreen the name pattern at `0x576334` becomes `OP_WIDE.%s.spr`; the wide pictures come from `src/pause.c`.
 - `RQ_MISSION.spr` is the info box for tutorial and mission messages. Its right edge is cut to fit the HUD
   frame, so it moves with the right-hand panels.
 
@@ -121,8 +122,8 @@ clipping of its gadgets). `sub_47eb60` sets both. Picture windows take their siz
 giving it a wider picture and moving only the inner rectangle. `0x47f125` and `0x47f159` are patched to clip to the outer
 rectangle. The picture name is at `+0xf8`. The game loads 24-bit TGA files too.
 
-The recipe page (`BG002.tga`) works this way, see `src/pages.c`. Its clock, date, money and logo are gadgets at y >= 551;
-the functions that add gadgets move them to the left edge. The statistics pages are sprite windows on top of `BG003.tga`.
+The recipe page (`BG002.tga`) and the statistics page (`BG003.tga`) work this way, see `src/pages.c`. Their clock, date, money and logo are gadgets at y >= 551;
+the functions that add gadgets move them to the left edge. The individual statistics are sprite windows on top of `BG003.tga`.
 
 Placing ingredients uses screen coordinates in the main window's message handler (`sub_43dec0`): the borders at `0x43eb78`,
 `0x43ec4b` and `0x43ec79`, the dough mask (`mask.tga`, 800x600) in `sub_46d330` and the drop position passed on at

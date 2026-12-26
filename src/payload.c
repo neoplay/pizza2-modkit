@@ -8,6 +8,7 @@
 #include "pages.h"
 #include "pak.h"
 #include "patch.h"
+#include "pause.h"
 
 #define CODEPAGE_GAME 1252
 #define MAX_TITLE 14 /* longer names are cut off in the HUD */
@@ -46,6 +47,26 @@ void payload_free(Payload* payload) {
     free(payload->files);
     payload->files = NULL;
     payload->count = 0;
+}
+
+/* The options page shows a picture of the current city, which the widescreen executable looks up as op_wide.<id>.spr. */
+static bool add_wide_pause_picture(Payload* payload, Pak* main_pak, const char* city, const wchar_t* id, int width) {
+    char source[REL_CAP];
+    wchar_t target[REL_CAP];
+    Buffer original, wide;
+    snprintf(source, sizeof source, "sprites\\op_back.%s.spr", city);
+    bool ok = pak_read_named(main_pak, source, &original);
+    if (ok) {
+        ok = widen_pause_picture(&original, width - ORIGINAL_WIDTH, &wide);
+        buffer_free(&original);
+    }
+    if (ok) {
+        format_path(target, REL_CAP, L"sprites\\op_wide.%ls.spr", id);
+        add_file(payload, target, wide);
+    } else {
+        log_line(MSG_PAGE_FAILED);
+    }
+    return ok;
 }
 
 /* ---- corrected texts ---- */
@@ -164,7 +185,7 @@ static bool valid_level_id(const wchar_t* id, char narrow[4]) {
 
 /* Copies map, preview, names and pictures of the base city under the level's id. */
 static bool add_level_assets(Payload* payload, const wchar_t* id, const char* base, const wchar_t* game_dir, Pak* main_pak,
-                             Pak* iso_pak) {
+                             Pak* iso_pak, int width) {
     enum { FROM_PAK = 4, ASSETS = 5 };
     const struct {
         Pak* pak;
@@ -198,11 +219,11 @@ static bool add_level_assets(Payload* payload, const wchar_t* id, const char* ba
         else
             buffer_free(&content[i]);
     }
-    return ok;
+    return ok && (width == ORIGINAL_WIDTH || add_wide_pause_picture(payload, main_pak, base, id, width));
 }
 
 static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, const wchar_t* game_dir, Pak* main_pak,
-                      Pak* iso_pak) {
+                      Pak* iso_pak, int width) {
     char narrow_id[4], base[4], short_name[64], title[128];
     Buffer source, encoded = {NULL, 0};
     if (!valid_level_id(id, narrow_id)) return false;
@@ -226,7 +247,7 @@ static bool add_level(Payload* payload, const wchar_t* file, const wchar_t* id, 
     else if (!encode_for_game(text, size, &encoded))
         log_line(MSG_LEVEL_ENCODING, id);
     else
-        ok = add_level_assets(payload, id, base, game_dir, main_pak, iso_pak);
+        ok = add_level_assets(payload, id, base, game_dir, main_pak, iso_pak, width);
     buffer_free(&source);
     if (!ok) {
         buffer_free(&encoded);
@@ -252,7 +273,7 @@ static void add_original_cities(Payload* payload, Pak* main_pak) {
     }
 }
 
-static void add_levels(Payload* payload, const wchar_t* game_dir, const wchar_t* kit_dir, Pak* main_pak) {
+static void add_levels(Payload* payload, const wchar_t* game_dir, const wchar_t* kit_dir, Pak* main_pak, int width) {
     wchar_t path[PATH_CAP], id[MAX_PATH];
     WIN32_FIND_DATAW found;
     Pak iso_pak;
@@ -267,7 +288,7 @@ static void add_levels(Payload* payload, const wchar_t* game_dir, const wchar_t*
                 if (extension) *extension = 0;
                 _wcslwr(id);
                 format_path(path, PATH_CAP, L"%ls\\levels\\%ls", kit_dir, found.cFileName);
-                if (add_level(payload, path, id, game_dir, main_pak, &iso_pak)) count++;
+                if (add_level(payload, path, id, game_dir, main_pak, &iso_pak, width)) count++;
             } while (FindNextFileW(search, &found));
             pak_close(&iso_pak);
         }
@@ -293,17 +314,30 @@ static bool add_wide_frame(Payload* payload, Pak* main_pak, int width) {
     return ok;
 }
 
-static bool add_wide_pages(Payload* payload, Pak* main_pak, int width) {
+static bool add_wide_page(Payload* payload, Pak* main_pak, int width, const char* source, const wchar_t* target,
+                          bool (*widen)(const Buffer*, int, Buffer*)) {
     Buffer original, wide;
-    bool ok = pak_read_named(main_pak, RECIPE_PAGE, &original);
+    bool ok = pak_read_named(main_pak, source, &original);
     if (ok) {
-        ok = widen_recipe_page(&original, width, &wide);
+        ok = widen(&original, width, &wide);
         buffer_free(&original);
     }
     if (ok)
-        add_file(payload, WIDE_RECIPE_PAGE_PATH, wide);
+        add_file(payload, target, wide);
     else
         log_line(MSG_PAGE_FAILED);
+    return ok;
+}
+
+static bool add_wide_pictures(Payload* payload, Pak* main_pak, int width) {
+    bool ok = add_wide_frame(payload, main_pak, width) &&
+              add_wide_page(payload, main_pak, width, RECIPE_PAGE, WIDE_RECIPE_PAGE_PATH, widen_recipe_page) &&
+              add_wide_page(payload, main_pak, width, STATISTICS_PAGE, WIDE_STATISTICS_PAGE_PATH, widen_statistics_page);
+    for (size_t i = 0; ok && i < sizeof CITIES / sizeof *CITIES; i++) {
+        wchar_t id[4];
+        format_path(id, 4, L"%hs", CITIES[i]);
+        ok = add_wide_pause_picture(payload, main_pak, CITIES[i], id, width);
+    }
     return ok;
 }
 
@@ -343,10 +377,9 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     add_file(payload, MOD_EXE, exe);
 
     if (!pak_open(&main_pak, game_dir, L"main.pak")) return false;
-    bool ok =
-        width == ORIGINAL_WIDTH || (add_wide_frame(payload, &main_pak, width) && add_wide_pages(payload, &main_pak, width));
+    bool ok = width == ORIGINAL_WIDTH || add_wide_pictures(payload, &main_pak, width);
     if (ok && options->texts) ok = add_texts(payload, game_dir);
-    if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak);
+    if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak, width);
     pak_close(&main_pak);
     if (ok && options->scaling) ok = add_scaler(payload, kit_dir);
     if (ok) log_line(MSG_PICTURE, options->screen_width, options->screen_height, width);

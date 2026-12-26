@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "hud_table.h"
+#include "sprite.h"
 
 /* Wider views reach past the city map when zoomed out completely, which crashes the game. */
 #define MAX_WIDTH 1440
@@ -19,6 +20,7 @@
 #define NAME_LAST_STATISTICS 0x575de0u  /* ... SK_PERSONAL.spr */
 #define NAME_PAGE_BG002 0x5763c8u
 #define NAME_PAGE_BG003 0x576494u
+#define NAME_PAUSE_PICTURE 0x576334u /* OP_BACK.%s.spr */
 
 /* Opcodes of the short jumps used below. */
 enum { JB = 0x72, JL = 0x7c, JE = 0x74, JNE = 0x75, JBE = 0x76, JGE = 0x7d, JMP = 0xeb };
@@ -145,8 +147,8 @@ static void hook_sprite_windows(Patcher* p, uint32_t extra) {
     install_hook(p, 0x4737f0, 7, &c);
 }
 
-/* Picture windows: menus are centred and BG003 moves to the right. The recipe page BG002 has a picture as wide as the
-   screen, only the origin of its gadgets (the inner rectangle at +18h) moves. ebp = window, esi = picture name. */
+/* Picture windows: menus are centred. The recipe page BG002 and the statistics page BG003 have pictures as wide as the
+   screen, only the origin of their gadgets (the inner rectangle at +18h) moves. ebp = window, esi = picture name. */
 static void hook_picture_windows(Patcher* p, uint32_t extra) {
     static const char add_x[] = "\x81\x04\x24", cmp_name[] = "\x81\xfe", mov_ecx_ebp[] = "\x8b\xcd";
     if (memcmp(at(p, 0x47e9f5), "\x8b\xcd\xe8", 3) != 0) {
@@ -155,17 +157,16 @@ static void hook_picture_windows(Patcher* p, uint32_t extra) {
     }
     Code c = {{0}, 0};
     emit(&c, cmp_name, 2), emit_u32(&c, NAME_PAGE_BG002);
-    int other = emit_short_jump(&c, JNE);
+    int recipes = emit_short_jump(&c, JE);
+    emit(&c, cmp_name, 2), emit_u32(&c, NAME_PAGE_BG003);
+    int menu = emit_short_jump(&c, JNE);
+    land(&c, recipes);
     emit(&c, mov_ecx_ebp, 2);
     emit_branch(&c, p->cave, 0xe8, 0x47eb60);
     emit(&c, "\x81\x45\x18", 3), emit_u32(&c, extra); /* add dword [ebp+18h], extra */
     emit_branch(&c, p->cave, 0xe9, 0x47e9fc);
-    land(&c, other);
-    emit(&c, add_x, 3), emit_u32(&c, extra / 2);
-    emit(&c, cmp_name, 2), emit_u32(&c, NAME_PAGE_BG003);
-    int menu = emit_short_jump(&c, JNE);
-    emit(&c, add_x, 3), emit_u32(&c, extra - extra / 2);
     land(&c, menu);
+    emit(&c, add_x, 3), emit_u32(&c, extra / 2);
     emit(&c, mov_ecx_ebp, 2);
     emit_branch(&c, p->cave, 0xe8, 0x47eb60);
     emit_branch(&c, p->cave, 0xe9, 0x47e9fc);
@@ -188,15 +189,18 @@ static void replace_code(Patcher* p, uint32_t address, const char* original, int
         install_hook(p, address, length, code);
 }
 
-/* Moves the clock, the money and the messages of the recipe page to the left end of the wide bottom bar. The origin
-   of the page is at x = extra, so they get negative positions. All gadgets are added by thiscall functions with
+/* Moves the clock, the money and the messages of the wide pages to the left end of the bottom bar. The origin of these
+   pages is at x = extra, so they get negative positions. All gadgets are added by thiscall functions with
    the arguments (id, x, y, ...). */
 static void move_status_gadgets(Patcher* p, uint32_t extra) {
     const uint32_t filter = p->cave;
     Code c = {{0}, 0};
     emit(&c, "\x50\x8b\x81\xf8\x00\x00\x00\x85\xc0", 9); /* push eax; mov eax, [ecx+0f8h] (picture name); test */
     int no_name = emit_short_jump(&c, JE);
-    emit(&c, "\x81\x78\x02P02.", 7); /* cmp dword [eax+2], "P02." of BGP02.tga */
+    emit(&c,
+         "\x81\x38"
+         "BGP0",
+         6); /* cmp dword [eax], "BGP0" of BGP02.tga and BGP03.tga */
     int other_page = emit_short_jump(&c, JNE);
     emit(&c, "\x81\x7c\x24\x14", 4), emit_u32(&c, 551); /* cmp dword [esp+14h] (y), 551 */
     int above_bar = emit_short_jump(&c, JL);
@@ -248,15 +252,6 @@ static void adjust_recipe_mouse(Patcher* p, uint32_t extra) {
     emit(&place, notify, 8);
     emit_branch(&place, p->cave, 0xe9, 0x43e9cf);
     replace_code(p, 0x43e9c7, notify, 8, &place);
-}
-
-/* The picture on the options page is a gadget at x=0. */
-static void move_options_picture(Patcher* p, uint32_t extra) {
-    Code c = {{0}, 0};
-    emit(&c, "\x68", 1), emit_u32(&c, extra);  /* push x */
-    emit(&c, "\x68", 1), emit_u32(&c, 0x1f4c); /* push gadget id */
-    emit_branch(&c, p->cave, 0xe9, 0x53b7e6);
-    replace_code(p, 0x53b7df, "\x6a\x00\x68\x4c\x1f\x00\x00", 7, &c);
 }
 
 /* Drawing starts by looking up the cells in the corners of the view. Cells outside the map have no
@@ -328,15 +323,18 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     for (size_t i = 0; i < sizeof HUD_GADGETS / sizeof *HUD_GADGETS; i++)
         replace_u32(p, HUD_GADGETS[i].address, HUD_GADGETS[i].x, HUD_GADGETS[i].x + extra);
 
-    /* Use the widened sprite under its own name, so the original executable is unaffected. */
+    /* Use the wide pictures under their own names, so the original executable is unaffected. */
     if (memcmp(at(p, NAME_FRAME), "BG001.spr", 10) != 0) return false;
     memcpy(at(p, NAME_FRAME), "BGW01.spr", 9);
     if (memcmp(at(p, NAME_PAGE_BG002), "BG002.tga", 10) != 0) return false;
     memcpy(at(p, NAME_PAGE_BG002), "BGP02.tga", 9);
+    if (memcmp(at(p, NAME_PAGE_BG003), "BG003.tga", 10) != 0) return false;
+    memcpy(at(p, NAME_PAGE_BG003), "BGP03.tga", 9);
+    if (memcmp(at(p, NAME_PAUSE_PICTURE), "OP_BACK.%s.spr", 15) != 0) return false;
+    memcpy(at(p, NAME_PAUSE_PICTURE), "OP_WIDE", 7);
 
     hook_sprite_windows(p, extra);
     hook_picture_windows(p, extra);
-    move_options_picture(p, extra);
     move_status_gadgets(p, extra);
     adjust_recipe_mouse(p, extra);
     allow_view_beyond_map(p);
@@ -360,83 +358,31 @@ bool patch_executable(Buffer* exe, int width, bool reverse_drag) {
     return width <= ORIGINAL_WIDTH || widen_executable(&p, (uint32_t)(width - ORIGINAL_WIDTH));
 }
 
-/* ---- frame sprite: 33-byte header, run-length data, palette ---- */
+/* ---- frame sprite ---- */
 
-#define SPRITE_HEADER 33
-#define FRAME_HEIGHT 600
 #define CITY_HEIGHT 551 /* rows above the bottom bar are transparent in the middle */
-#define CLEAR_PIXEL (-1)
-
-static void encode_row(const int16_t* row, int width, uint8_t key, uint8_t** out) {
-    for (int x = 0; x < width;) {
-        if (row[x] != CLEAR_PIXEL) {
-            *(*out)++ = (uint8_t)row[x++];
-            continue;
-        }
-        int run = 1;
-        while (x + run < width && row[x + run] == CLEAR_PIXEL && run < 255) run++;
-        *(*out)++ = key;
-        *(*out)++ = (uint8_t)run;
-        x += run;
-    }
-}
 
 bool widen_frame_sprite(const Buffer* sprite, int width, Buffer* out) {
+    int original_width, height;
     out->data = NULL;
     out->size = 0;
-    if (sprite->size < SPRITE_HEADER) return false;
-    uint32_t data_size = read_u32(sprite->data);
-    if (data_size > sprite->size - SPRITE_HEADER) return false;
-
-    const uint32_t end = SPRITE_HEADER + data_size;
-    const uint8_t key = sprite->data[29];
-    const int extra = width - ORIGINAL_WIDTH;
-    uint8_t* result = malloc(sprite->size + (size_t)FRAME_HEIGHT * ((size_t)width * 2 + 4));
-    int16_t* wide = malloc((size_t)width * sizeof *wide);
-    bool ok = result && wide;
-    uint8_t* write = result + SPRITE_HEADER;
-    uint32_t read = SPRITE_HEADER;
-
-    for (int y = 0; ok && y < FRAME_HEIGHT; y++) {
-        int16_t row[ORIGINAL_WIDTH + 256];
-        int filled = 0;
-        while (filled < ORIGINAL_WIDTH && read < end) {
-            if (sprite->data[read] != key) {
-                row[filled++] = sprite->data[read++];
-                continue;
-            }
-            if (read + 1 >= end) break;
-            for (int run = sprite->data[read + 1]; run > 0; run--) row[filled++] = CLEAR_PIXEL;
-            read += 2;
-        }
-        if (filled != ORIGINAL_WIDTH) {
-            ok = false;
-            break;
-        }
+    int16_t* pixels = sprite_decode(sprite, &original_width, &height);
+    int16_t* wide = pixels ? malloc((size_t)width * (size_t)height * sizeof *wide) : NULL;
+    bool ok = wide && original_width == ORIGINAL_WIDTH;
+    for (int y = 0; ok && y < height; y++) {
         /* City rows grow by transparent pixels, the bottom bar by mirroring a plain part of it. */
-        const int cut = y < CITY_HEIGHT ? 300 : 540;
-        memcpy(wide, row, (size_t)cut * sizeof *row);
+        const int cut = y < CITY_HEIGHT ? 300 : 540, extra = width - ORIGINAL_WIDTH;
+        const int16_t* row = pixels + y * ORIGINAL_WIDTH;
+        int16_t* wide_row = wide + y * width;
+        memcpy(wide_row, row, (size_t)cut * sizeof *row);
         for (int i = 0; i < extra; i++) {
             int k = i % 240;
-            wide[cut + i] = y < CITY_HEIGHT ? CLEAR_PIXEL : k < 120 ? row[539 - k] : row[300 + k];
+            wide_row[cut + i] = y < CITY_HEIGHT ? CLEAR_PIXEL : k < 120 ? row[539 - k] : row[300 + k];
         }
-        memcpy(wide + cut + extra, row + cut, (size_t)(ORIGINAL_WIDTH - cut) * sizeof *row);
-        encode_row(wide, width, key, &write);
+        memcpy(wide_row + cut + extra, row + cut, (size_t)(ORIGINAL_WIDTH - cut) * sizeof *row);
     }
+    ok = ok && sprite_encode(sprite, wide, width, out);
     free(wide);
-    if (!ok || read != end) {
-        free(result);
-        return false;
-    }
-
-    uint32_t new_size = (uint32_t)(write - result) - SPRITE_HEADER;
-    memcpy(result, sprite->data, SPRITE_HEADER);
-    memcpy(write, sprite->data + end, sprite->size - end);
-    write_u32(result, new_size);
-    write_u32(result + 25, new_size);
-    result[7] = result[19] = (uint8_t)width;
-    result[8] = result[20] = (uint8_t)(width >> 8);
-    out->data = result;
-    out->size = SPRITE_HEADER + new_size + (sprite->size - end);
-    return true;
+    free(pixels);
+    return ok;
 }

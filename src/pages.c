@@ -13,7 +13,7 @@
 #define HEIGHT 600
 #define BAR_TOP 551
 
-/* A plain part of the table, repeated to cover the new area. */
+/* Recipe page: a plain part of the table, repeated to cover the new area. */
 enum { WOOD_LEFT = 552, WOOD_TOP = 150, WOOD_WIDTH = 34, WOOD_HEIGHT = 65 };
 /* The original has a bright bevel along its left and top edges. */
 #define BEVEL 3
@@ -115,7 +115,109 @@ static int bar_column(int x, int extra) {
     return BAR_LEFT + mirrored(x, BAR_WIDTH);
 }
 
-bool widen_recipe_page(const Buffer* original, int width, Buffer* out) {
+/* Colours one row of the area above the bar. */
+typedef void (*TableRow)(const Picture* picture, int y, int width, uint8_t* row);
+
+static void recipe_row(const Picture* picture, int y, int width, uint8_t* row) {
+    const int extra = width - ORIGINAL_WIDTH;
+    double tone[3];
+    edge_tone(picture, y, tone);
+    for (int x = 0; x < width; x++) {
+        if (x >= extra + BEVEL) {
+            int source_x = x - extra;
+            bool bevel = y < BEVEL && source_x < TABLE_RIGHT;
+            memcpy(row + x * 3, colour_at(picture, source_x, bevel ? 2 * BEVEL - 1 - y : y), 3);
+        } else {
+            int distance = extra + BEVEL - 1 - x; /* gets darker away from the page */
+            extended_colour(picture, distance, y, tone, 1 - 0.55 * distance / (extra + BEVEL), row + x * 3);
+        }
+    }
+}
+
+/* ---- statistics page ---- */
+
+/* Only a narrow strip of the desk is visible to the left of the papers. Its grain is horizontal, so it can be drawn out
+   to any length. Between COVERED_TOP and COVERED_BOTTOM the binding and the papers reach the edge of the picture; below
+   DESK_TOP the strip is free. */
+enum { DESK_WIDTH = 4, DESK_TOP = 135, DESK_BOTTOM = 545, COVERED_TOP = 48, COVERED_BOTTOM = 114 };
+
+static double smooth_step(double t) {
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return t * t * (3 - 2 * t);
+}
+
+static int desk_source_row(int y) {
+    const int size = DESK_BOTTOM - DESK_TOP;
+    return DESK_TOP + mirrored(y - DESK_TOP + 2 * size, size);
+}
+
+/* Factors that make the rows shown around row y match the brightness of the original there. */
+static void desk_tone(const Picture* picture, int y, double tone[3]) {
+    enum { ROWS = 40 };
+    double edge[3] = {0, 0, 0}, shown[3] = {0, 0, 0};
+    for (int v = y - ROWS; v <= y + ROWS; v++) {
+        if (v < 0 || v >= BAR_TOP || (v >= COVERED_TOP && v < COVERED_BOTTOM)) continue;
+        for (int u = 0; u < DESK_WIDTH; u++)
+            for (int c = 0; c < 3; c++) {
+                edge[c] += colour_at(picture, u, v)[c];
+                shown[c] += colour_at(picture, u, desk_source_row(v))[c];
+            }
+    }
+    for (int c = 0; c < 3; c++) tone[c] = shown[c] > 0 ? edge[c] / shown[c] : 1;
+}
+
+/* The binding casts a shadow that the edge of the picture cuts off. Gives the colour of that shadow around row y,
+   without the bright wire in it. */
+static void shadow_colour(const Picture* picture, int y, double shadow[3]) {
+    enum { ROWS = 5 };
+    for (int c = 0; c < 3; c++) {
+        shadow[c] = 0;
+        for (int middle = y - ROWS; middle <= y + ROWS; middle++) {
+            int darkest = 255;
+            for (int v = middle - ROWS; v <= middle + ROWS; v++) {
+                int value = colour_at(picture, 0, v)[c];
+                if (value < darkest) darkest = value;
+            }
+            shadow[c] += darkest / (2.0 * ROWS + 1);
+        }
+    }
+}
+
+static void statistics_row(const Picture* picture, int y, int width, uint8_t* row) {
+    const int extra = width - ORIGINAL_WIDTH;
+    const bool covered = y >= COVERED_TOP && y < COVERED_BOTTOM;
+    double tone[3];
+    desk_tone(picture, y, tone);
+    /* The shadow ends softly in all directions. */
+    const double depth = smooth_step((y - COVERED_TOP) / 20.0) * smooth_step((COVERED_BOTTOM - 8 - y) / 20.0);
+    double shadow[3] = {0, 0, 0};
+    if (covered) shadow_colour(picture, y, shadow);
+    for (int x = 0; x < width; x++) {
+        if (x >= extra) {
+            memcpy(row + x * 3, colour_at(picture, x - extra, y), 3);
+            continue;
+        }
+        const int distance = extra - 1 - x;
+        const int u = mirrored(distance, DESK_WIDTH);
+        /* The grain starts straight and then bends in long waves. */
+        const double wave = 10 * sin(distance / 170.0 + y / 200.0) + 4 * sin(distance / 71.0 + 1 + y / 90.0);
+        const uint8_t* desk =
+            colour_at(picture, u, desk_source_row((int)floor(y + wave * smooth_step(distance / 150.0) + 0.5)));
+        const uint8_t* edge = colour_at(picture, u, y);
+        const double edge_share = covered ? 0 : 1 - smooth_step(distance / 60.0);
+        const double tone_share = 1 - smooth_step(distance / 250.0);
+        const double brightness = 1 - 0.45 * distance / extra;
+        for (int c = 0; c < 3; c++) {
+            double value = desk[c] * (1 + (tone[c] - 1) * tone_share);
+            if (covered && shadow[c] < value)
+                value += (shadow[c] - value) * depth * (1 - smooth_step(distance / (4 + 24 * depth)));
+            value = (value + (edge[c] - value) * edge_share) * brightness + 0.5;
+            row[x * 3 + c] = (uint8_t)(value > 255 ? 255 : value);
+        }
+    }
+}
+
+static bool widen_page(const Buffer* original, int width, TableRow table_row, Buffer* out) {
     static const uint8_t header[TGA_HEADER] = {0, 1, 1, 0, 0, 0, 1, 24, 0, 0, 0, 0, 0x20, 3, 0x58, 2, 8, 8};
     out->data = NULL;
     out->size = 0;
@@ -132,24 +234,22 @@ bool widen_recipe_page(const Buffer* original, int width, Buffer* out) {
     out->data[15] = (uint8_t)(HEIGHT >> 8);
     out->data[16] = 24;
 
-    const int extra = width - ORIGINAL_WIDTH;
     for (int y = 0; y < HEIGHT; y++) {
         uint8_t* row = out->data + TGA_HEADER + (HEIGHT - 1 - y) * width * 3;
-        double tone[3];
-        edge_tone(&picture, y, tone);
-        for (int x = 0; x < width; x++) {
-            uint8_t* pixel = row + x * 3;
-            if (y >= BAR_TOP) {
-                memcpy(pixel, colour_at(&picture, bar_column(x, extra), y), 3);
-            } else if (x >= extra + BEVEL) {
-                int source_x = x - extra;
-                bool bevel = y < BEVEL && source_x < TABLE_RIGHT;
-                memcpy(pixel, colour_at(&picture, source_x, bevel ? 2 * BEVEL - 1 - y : y), 3);
-            } else {
-                int distance = extra + BEVEL - 1 - x; /* gets darker away from the page */
-                extended_colour(&picture, distance, y, tone, 1 - 0.55 * distance / (extra + BEVEL), pixel);
-            }
+        if (y < BAR_TOP) {
+            table_row(&picture, y, width, row);
+            continue;
         }
+        for (int x = 0; x < width; x++)
+            memcpy(row + x * 3, colour_at(&picture, bar_column(x, width - ORIGINAL_WIDTH), y), 3);
     }
     return true;
+}
+
+bool widen_recipe_page(const Buffer* original, int width, Buffer* out) {
+    return widen_page(original, width, recipe_row, out);
+}
+
+bool widen_statistics_page(const Buffer* original, int width, Buffer* out) {
+    return widen_page(original, width, statistics_row, out);
 }

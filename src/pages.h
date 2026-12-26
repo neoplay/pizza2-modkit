@@ -6,9 +6,12 @@
 
 #define RECIPE_PAGE "pictures\\BG002.tga"
 #define WIDE_RECIPE_PAGE_PATH L"pictures\\BGP02.tga"
+#define STATISTICS_PAGE "pictures\\BG003.tga"
+#define WIDE_STATISTICS_PAGE_PATH L"pictures\\BGP03.tga"
 
-/* Places the recipe page at the right edge, continues its wooden table to the left and stretches the bottom bar, with
-   clock and money at the left end as in the city view. */
+/* Both place the page at the right edge, continue its table to the left and stretch the bottom bar, with clock and money
+   at the left end as in the city view. */
 bool widen_recipe_page(const Buffer* original, int width, Buffer* out);
+bool widen_statistics_page(const Buffer* original, int width, Buffer* out);
 
 #endif

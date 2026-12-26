@@ -46,7 +46,10 @@ test_output() {
         modkit --resolution=$r --install && golden "exe-$r" pizza2_modkit.exe
         report $? "executable for $r"
         [ $r = 1280x1024 ] || { golden "frame-$r" sprites/BGW01.spr; report $? "HUD frame for $r"
-            golden "recipe-$r" pictures/BGP02.tga; report $? "recipe page for $r"; }
+            golden "recipe-$r" pictures/BGP02.tga; report $? "recipe page for $r"
+            golden "statistics-$r" pictures/BGP03.tga; report $? "statistics page for $r"
+            (cd "$DIR/sprites" && cat op_wide.*.spr >"$WORK/pause.spr"); DIR=$WORK golden "pause-$r" pause.spr
+            report $? "pause pictures for $r"; }
     done
     after=$(fingerprint); modkit --resolution=5120x1440 --install
     [ "$(fingerprint)" = "$after" ]; report $? "installing twice changes nothing"
@@ -76,7 +79,7 @@ test_user_files() {
     report $? "old manifest and backups are migrated"
     modkit --remove; [ "$(fingerprint)" = "$before" ]; report $? "migrated installation is removed completely"
     new_game d; before=$(fingerprint); modkit --resolution=1920x1080 --install # reduce to the files of the script release
-    rm "$DIR/modkit-installed.txt" "$DIR/pictures/BGP02.tga"; mv "$DIR/pizza2_modkit.exe" "$DIR/pizza2_mod.exe"
+    rm "$DIR/modkit-installed.txt" "$DIR"/pictures/BGP0[23].tga "$DIR"/sprites/op_wide.*.spr; mv "$DIR/pizza2_modkit.exe" "$DIR/pizza2_mod.exe"
     modkit --resolution=3440x1440 --install; modkit --remove
     [ "$(fingerprint)" = "$before" ]; report $? "script release is adopted and removed completely"
 }
@@ -100,4 +103,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 25 ]
+[ "$failed" = 0 ] && [ "$passed" = 31 ]

@@ -40,7 +40,7 @@ Seen working on a user's 21:9 monitor: installation, campaign start, the scaled 
 restaurants of all three sizes, saving, loading (also saves of the original in the mod and the other way round),
 and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
 
-Known gaps: custom levels have no city music. In widescreen, statistics and options leave the left side black, and the city
+Known gaps: custom levels have no city music. In widescreen, menus and restaurants have black areas beside them, and the city
 zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.
 
 A campaign of our own is not planned.
