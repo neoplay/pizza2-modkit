@@ -43,6 +43,7 @@ enum {
     CMD_SELECT_NONE,
     CMD_GROUND,
     CMD_OBJECTS,
+    CMD_FLAT,
     CMD_LAYER,                          /* one per layer */
     CMD_TOOL = CMD_LAYER + LAYER_COUNT, /* one per tool */
     CMD_ZOOM_IN = CMD_TOOL + TOOL_COUNT,
@@ -120,6 +121,7 @@ static void update_status(void) {
 
 static void update_checks(void) {
     CheckMenuItem(menu, CMD_GROUND, scene.show_ground ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(menu, CMD_FLAT, scene.flat ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(menu, CMD_OBJECTS, scene.show_objects ? MF_CHECKED : MF_UNCHECKED);
     for (int i = 0; i < LAYER_COUNT; i++)
         CheckMenuItem(menu, (UINT)(CMD_LAYER + i), canvas.layers[i] ? MF_CHECKED : MF_UNCHECKED);
@@ -135,6 +137,7 @@ static void update_tool(void) {
     ShowWindow(search_label, objects ? SW_SHOW : SW_HIDE);
     ShowWindow(help, objects ? SW_HIDE : SW_SHOW);
     SetWindowTextW(help, TOOL_HELP[canvas.tool]);
+    update_checks();
     update_status();
 }
 
@@ -467,6 +470,10 @@ static void on_command(int id, int code) {
             scene.show_objects = !scene.show_objects;
             redraw_scene();
             break;
+        case CMD_FLAT:
+            canvas_toggle_flat(&canvas);
+            update_checks();
+            break;
         case CMD_ZOOM_IN:
             zoom_by(1);
             break;
@@ -510,6 +517,7 @@ static void create_menu(void) {
                 {CMD_DELETE, ED_MENU_DELETE}, {CMD_ROTATE, ED_MENU_ROTATE}, {CMD_SELECT_NONE, ED_MENU_SELECT_NONE}},
       view[] = {{CMD_GROUND, ED_MENU_GROUND},
                 {CMD_OBJECTS, ED_MENU_OBJECTS},
+                {CMD_FLAT, ED_MENU_FLAT},
                 {CMD_LAYER + LAYER_FOOTPATHS, ED_MENU_FOOTPATHS},
                 {CMD_LAYER + LAYER_LANES, ED_MENU_LANES},
                 {CMD_LAYER + LAYER_CROSSINGS, ED_MENU_CROSSINGS},
@@ -604,6 +612,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
                            {FVIRTKEY, 'R', CMD_ROTATE},
+                           {FVIRTKEY, 'G', CMD_FLAT},
                            {FVIRTKEY, '1', CMD_GROUND},
                            {FVIRTKEY, '2', CMD_OBJECTS},
                            {FVIRTKEY, '3', CMD_LAYER + LAYER_FOOTPATHS},
@@ -708,6 +717,46 @@ static bool check_editing(Map* map) {
     return ok;
 }
 
+/* Lanes and paths of the original cities must not run through the footprints of buildings. */
+static bool check_footprints(const Map* map) {
+    enum { DIVISIONS = 4 }; /* parts of a cell in each direction */
+    const int width = map->columns * DIVISIONS, height = map->rows * DIVISIONS;
+    bool* covered = calloc((size_t)width * height, sizeof *covered);
+    int buildings = 0, points = 0, inside = 0;
+    for (int cell = 0; cell < map->columns * map->rows; cell++) {
+        const int object = map->tiles[cell].object;
+        const Sprite* sprite = object == NO_OBJECT ? NULL : assets_sprite(&assets, object);
+        if (!sprite || assets_class(&assets, object) != CLASS_BUILDING) continue;
+        buildings++;
+        for (int y = 0; y < height; y++) {
+            const double row = (y + 0.5) / DIVISIONS - 0.5 - cell / map->columns;
+            if (row < sprite->footprint.row_min || row > sprite->footprint.row_max) continue;
+            for (int x = 0; x < width; x++) {
+                const double column = (x + 0.5) / DIVISIONS - 0.5 - cell % map->columns;
+                if (column > sprite->footprint.column_min && column < sprite->footprint.column_max)
+                    covered[y * width + x] = true;
+            }
+        }
+    }
+    for (int kind = 0; kind < NETWORK_COUNT; kind++) {
+        const Network* network = &map->networks[kind];
+        for (int i = 0; i < network->count; i++)
+            for (int k = 0; k < MAX_LINKS; k++) {
+                if (network->nodes[i].links[k] < 0) continue;
+                const int from = network->nodes[i].cell, to = network->nodes[network->nodes[i].links[k]].cell;
+                const int columns = to % map->columns - from % map->columns, rows = to / map->columns - from / map->columns;
+                const int steps = max(1, max(abs(columns), abs(rows)));
+                for (int step = 0; step < steps; step++, points++) {
+                    const int x = (from % map->columns + columns * step / steps) * DIVISIONS + DIVISIONS / 2;
+                    const int y = (from / map->columns + rows * step / steps) * DIVISIONS + DIVISIONS / 2;
+                    inside += covered[y * width + x];
+                }
+            }
+    }
+    free(covered);
+    return buildings > 50 && inside * 100 < points;
+}
+
 static bool check_city(const char* city) {
     wchar_t path[PATH_CAP];
     Buffer file, first = {NULL, 0}, second = {NULL, 0};
@@ -718,7 +767,7 @@ static bool check_city(const char* city) {
     if (ok) {
         ok = map_save(&map, &assets.objects, &first) && first.size == file.size;
         /* the rules have to accept the original cities */
-        ok = ok && check_map(&map, problems) == 0 && check_editing(&map);
+        ok = ok && check_map(&map, problems) == 0 && check_footprints(&map) && check_editing(&map);
         map_free(&map);
     }
     if (ok && (ok = map_load(&map, &first, &assets.objects))) {

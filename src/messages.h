@@ -99,6 +99,7 @@
 #define ED_MENU_VIEW L"&Ansicht"
 #define ED_MENU_GROUND L"&Boden\t1"
 #define ED_MENU_OBJECTS L"&Objekte\t2"
+#define ED_MENU_FLAT L"Nur Grund&flächen der Objekte\tG"
 #define ED_MENU_FOOTPATHS L"&Gehwege\t3"
 #define ED_MENU_LANES L"&Fahrspuren\t4"
 #define ED_MENU_CROSSINGS L"&Zebrastreifen\t5"
@@ -118,11 +119,11 @@
 #define ED_HELP_FOOTPATHS                                                                        \
     L"Klicken Sie Punkt für Punkt, wo die Leute gehen sollen. Rechtsklick beendet den Weg.\n\n" \
     L"Auf einer Linie: erster Klick wählt sie aus, zweiter Klick zweigt ab.\n\n"                \
-    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nEntf: löschen"
+    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nEntf: löschen\nG: Gebäude zeigen"
 #define ED_HELP_LANES                                                                   \
     L"Klicken Sie Punkt für Punkt in Fahrtrichtung. Rechtsklick beendet die Spur.\n\n" \
     L"Auf einer Linie: erster Klick wählt sie aus, zweiter Klick zweigt ab.\n\n"       \
-    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nR: Richtung umkehren\nEntf: löschen"
+    L"Punkte ziehen: verschieben\nRahmen ziehen: mehrere wählen\nR: Richtung umkehren\nEntf: löschen\nG: Gebäude zeigen"
 #define ED_HELP_CROSSINGS                                                                                           \
     L"Klicken oder ziehen: Zebrastreifen setzen oder entfernen. Hier warten Autos und Fußgänger aufeinander.\n\n" \
     L"Das Bild auf der Straße gehört zum Boden und ändert sich nicht mit."

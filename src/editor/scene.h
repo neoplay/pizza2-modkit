@@ -11,6 +11,7 @@ typedef struct {
     HBITMAP bitmap;
     uint32_t* pixels;
     bool show_ground, show_objects;
+    bool flat; /* footprints instead of the objects */
 } Scene;
 
 bool scene_create(Scene* scene);
@@ -26,6 +27,12 @@ RECT scene_object_area(const Map* map, Assets* assets, int object, int cell);
 void scene_cell_outline(const Map* map, int cell, POINT corners[4]);
 
 /* Cell of the topmost object with a visible pixel at this point, or -1. */
-int scene_object_at(const Map* map, Assets* assets, int x, int y);
+int scene_object_at(const Scene* scene, const Map* map, Assets* assets, int x, int y);
+
+/* Corners of the ground that an object covers, clockwise from the back, in the ground picture. */
+void scene_footprint(const Map* map, Assets* assets, int object, int cell, POINT corners[4]);
+
+/* Everything that has to be drawn again when the object changes. */
+RECT scene_touched_area(const Map* map, Assets* assets, int object, int cell);
 
 #endif

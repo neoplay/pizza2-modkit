@@ -121,8 +121,24 @@ void canvas_document_opened(Canvas* canvas) {
     canvas_center(canvas, GROUND_WIDTH / 2, GROUND_HEIGHT / 2);
 }
 
+static void update_flat(Canvas* canvas) {
+    const bool flat = canvas->tool == TOOL_OBJECTS ? canvas->flat_objects : canvas->flat_paths;
+    if (canvas->scene->flat == flat) return;
+    canvas->scene->flat = flat;
+    if (canvas->document) scene_draw(canvas->scene, &canvas->document->map, canvas->assets, NULL);
+    canvas_refresh(canvas);
+    notify(canvas, CANVAS_VIEW_MOVED); /* the overview shows the same picture */
+}
+
+void canvas_toggle_flat(Canvas* canvas) {
+    bool* flat = canvas->tool == TOOL_OBJECTS ? &canvas->flat_objects : &canvas->flat_paths;
+    *flat = !*flat;
+    update_flat(canvas);
+}
+
 void canvas_set_tool(Canvas* canvas, Tool tool) {
     canvas->tool = tool;
+    update_flat(canvas);
     path_reset(canvas);
     if (canvas->document) select_none(canvas);
     canvas_set_brush(canvas, NO_OBJECT);
@@ -159,7 +175,7 @@ void canvas_set_brush(Canvas* canvas, int object) {
 /* ---- changing the map ---- */
 
 static void include_object(const Canvas* canvas, RECT* area, int object, int cell) {
-    const RECT place = scene_object_area(&canvas->document->map, canvas->assets, object, cell);
+    const RECT place = scene_touched_area(&canvas->document->map, canvas->assets, object, cell);
     UnionRect(area, area, &place);
 }
 
@@ -465,6 +481,7 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
             continue;
         }
         draw_cell(canvas, dc, cell);
+        if (canvas->scene->flat) continue;
         const RECT place = scene_object_area(map, canvas->assets, object, cell);
         const POINT a = canvas_to_window(canvas, place.left, place.top),
                     b = canvas_to_window(canvas, place.right, place.bottom);
@@ -541,7 +558,7 @@ static void left_button_down(Canvas* canvas, bool add) {
         return;
     }
     const POINT ground = to_ground(canvas, canvas->mouse);
-    const int cell = scene_object_at(&canvas->document->map, canvas->assets, ground.x, ground.y);
+    const int cell = scene_object_at(canvas->scene, &canvas->document->map, canvas->assets, ground.x, ground.y);
     if (!add && (cell < 0 || !canvas->selected[cell])) select_none(canvas);
     if (cell < 0) {
         canvas_begin_drag(canvas, DRAG_FRAME);
@@ -708,6 +725,7 @@ bool canvas_register(HINSTANCE instance) {
 
 HWND canvas_create(Canvas* canvas, HWND parent, int id) {
     canvas->brush = NO_OBJECT;
+    canvas->flat_paths = true; /* so that one can see what is behind the buildings */
     canvas->zoom = 0.7;
     return CreateWindowExW(WS_EX_CLIENTEDGE, CLASS_NAME, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 10, 10, parent,
                            (HMENU)(INT_PTR)id, NULL, canvas);

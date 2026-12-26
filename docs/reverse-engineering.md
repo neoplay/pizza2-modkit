@@ -169,6 +169,11 @@ position in this list. Names tell the purpose: `H_` buildings with a function (`
 storehouse, `H_LIEFERANT` supplier, `H_STADTVER` city hall, which is the landmark of the city), `W_` homes, `B_` trees. The digit
 at the end is the direction.
 
+How much ground an object covers is not in the map or this list. Pictures are drawn as if every object stood on 3 x 3 cells
+around its own, and none covers more. The exact footprint follows from the lower edge of the picture (`find_footprint` in
+`src/editor/assets.c`). In all ten cities at most 0.1 % of the paths and lanes run through a building's footprint, compared
+to 8 to 21 % when they are moved by a few cells.
+
 ## Widescreen
 
 The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down

@@ -75,6 +75,53 @@ void assets_close(Assets* assets) {
     memset(assets, 0, sizeof *assets);
 }
 
+ObjectClass assets_class(const Assets* assets, int object) {
+    const char* name = assets->objects.names[object];
+    if (_strnicmp(name, "B_", 2) == 0) return CLASS_PLANT;
+    const bool building = _strnicmp(name, "H_", 2) == 0 || _strnicmp(name, "W_", 2) == 0 || _strnicmp(name, "S_", 2) == 0;
+    return building ? CLASS_BUILDING : CLASS_OTHER;
+}
+
+static double limited(double value, double lowest, double highest) {
+    return value < lowest ? lowest : value > highest ? highest : value;
+}
+
+/* The game does not store how much ground an object covers, but its picture shows it: the lower edge follows the two front
+   sides of the footprint, which run along the cells. Parts of the edge that are clearly higher, such as roofs, treetops and
+   the arms of lamps, do not touch the ground. Without footpaths or lanes through them, the footprints of buildings agree
+   with all original cities. */
+static Footprint find_footprint(const Sprite* sprite) {
+    const double tolerance = 0.35, smallest = 0.1, largest = 1.5; /* no object covers more than three cells */
+    const double bottom = sprite->canvas_width > 64 ? 96 - sprite->canvas_height : 0;
+    Footprint result = {-0.5, -0.5, 0.5, 0.5};
+    double *columns = malloc((size_t)sprite->width * sizeof *columns), *rows = malloc((size_t)sprite->width * sizeof *rows);
+    double column_max = -1e9, row_max = -1e9;
+    for (int x = 0; x < sprite->width; x++) {
+        int y = sprite->height - 1;
+        while (y >= 0 && !sprite->pixels[y * sprite->width + x]) y--;
+        columns[x] = rows[x] = -1e9;
+        if (y < 0) continue;
+        const double across = (x + sprite->x - sprite->canvas_width / 2 + 0.5) / 32;
+        const double down = (y + sprite->y + 0.5 - 48 + bottom) / 16;
+        columns[x] = (down + across) / 2;
+        rows[x] = (down - across) / 2;
+        column_max = max(column_max, columns[x]);
+        row_max = max(row_max, rows[x]);
+    }
+    if (column_max > -1e9) {
+        int left = 0, right = sprite->width - 1;
+        while (rows[left] < row_max - tolerance) left++;
+        while (columns[right] < column_max - tolerance) right--;
+        result.column_max = limited(column_max, -largest + smallest, largest);
+        result.row_max = limited(row_max, -largest + smallest, largest);
+        result.column_min = limited(columns[left], -largest, result.column_max - smallest);
+        result.row_min = limited(rows[right], -largest, result.row_max - smallest);
+    }
+    free(columns);
+    free(rows);
+    return result;
+}
+
 static bool load_sprite(Assets* assets, int object, Sprite* sprite) {
     char path[NAME_SIZE + 32];
     Buffer file;
@@ -88,6 +135,8 @@ static bool load_sprite(Assets* assets, int object, Sprite* sprite) {
         for (size_t i = 0; i < count; i++)
             sprite->pixels[i] = indices[i] == CLEAR_PIXEL ? 0 : opaque(palette + indices[i] * 3);
         sprite_placement(&file, &sprite->x, &sprite->y, &sprite->canvas_width, &sprite->canvas_height);
+        const Footprint trunk = {-0.25, -0.25, 0.25, 0.25};
+        sprite->footprint = assets_class(assets, object) == CLASS_PLANT ? trunk : find_footprint(sprite);
     }
     free(indices);
     buffer_free(&file);

@@ -20,6 +20,7 @@ typedef struct Canvas {
     Assets* assets;
     Scene* scene;
     bool layers[LAYER_COUNT];
+    bool flat_objects, flat_paths; /* show footprints only: with the tool for objects, and with the others */
     Tool tool;
     PathTool path;
     int brush;         /* object being placed, or NO_OBJECT to select */
@@ -44,6 +45,7 @@ bool canvas_register(HINSTANCE instance);
 HWND canvas_create(Canvas* canvas, HWND parent, int id);
 
 void canvas_document_opened(Canvas* canvas); /* resets selection and view */
+void canvas_toggle_flat(Canvas* canvas);     /* for the current tool */
 void canvas_set_tool(Canvas* canvas, Tool tool);
 void canvas_set_brush(Canvas* canvas, int object);
 void canvas_center(Canvas* canvas, double x, double y);

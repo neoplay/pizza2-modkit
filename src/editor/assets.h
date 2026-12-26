@@ -5,12 +5,18 @@
 #include "../pak.h"
 #include "map.h"
 
+/* Ground an object stands on, in cells. 0, 0 is the middle of its cell; a whole cell reaches from -0.5 to 0.5. */
+typedef struct {
+    double column_min, row_min, column_max, row_max;
+} Footprint;
+
 /* Pixels are 0xffRRGGBB, or 0 where transparent. */
 typedef struct {
     int width, height;
     int x, y; /* position in the canvas */
     int canvas_width, canvas_height;
     uint32_t* pixels;
+    Footprint footprint;
 } Sprite;
 
 typedef struct {
@@ -25,6 +31,9 @@ enum { GROUND_WIDTH = 4096, GROUND_HEIGHT = 2048 };
 
 bool assets_open(Assets* assets, const wchar_t* game_dir);
 void assets_close(Assets* assets);
+
+typedef enum { CLASS_BUILDING, CLASS_PLANT, CLASS_OTHER } ObjectClass;
+ObjectClass assets_class(const Assets* assets, int object);
 
 /* NULL if the object has no picture. */
 const Sprite* assets_sprite(Assets* assets, int object);
