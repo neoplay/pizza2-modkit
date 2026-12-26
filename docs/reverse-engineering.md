@@ -53,6 +53,12 @@ These count in both: `MIETEN`, `KAUFPREIS` and `KOMFORT` (factors, 50 is neutral
 `GESCHMACK`. `GEDULT`, `EINKOMMEN` and `QUALITAET` are shown in the city information; no calculation with them was found.
 The same goes for the tolerance values (`RATTE` to `GRAFFITI`), which are not shown either.
 
+The climate only decides how warm restaurants are (`sub_405cc0`): the temperature of the city plus 15, 12 or 8 degrees for
+each heater in a small, medium or large one, between 10 and 30. A guest who comes in leaves again with "Es ist hier zu kalt!"
+unless it is warmer than 14 (kids), 16 (teens), 20 (students), 13 (workers), 20 (yuppies), 20 (rich), 24 (seniors) or 17
+(tourists) degrees (`sub_40e6d0`, its only caller is `0x4464cd`). Nothing was found that happens when it is too warm. This
+is from the code, not tested in the game.
+
 ### Campaign
 
 `daten\mission.txt` lists the ids in order. The mission number is at `0x581368`. The end of the campaign is
