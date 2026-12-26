@@ -1,6 +1,6 @@
 # 🍕 Pizza Connection 2 – Mod-Kit & Map Editor
 
-![Game version: German 1.004 (GOG)](https://img.shields.io/badge/game-German%201.004%20%28GOG%29-c0392b)
+[![Game version: German 1.004 (GOG)](https://img.shields.io/badge/game-German%201.004%20%28GOG%29-c0392b)](https://www.gog.com/en/game/pizza_connection_2)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-2d7dd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3a9d5d)](LICENSE)
 
@@ -28,7 +28,7 @@ more smoothly and adds a map editor. One click installs everything, another one 
 ## What you need
 
 - Windows
-- Your own copy of the game: the **German version 1.004**, as sold on [GOG.com](https://www.gog.com)
+- Your own copy of the game: the **German version 1.004**, as sold on [GOG.com](https://www.gog.com/en/game/pizza_connection_2)
 
 The mod-kit contains no files of the game. It builds everything on your computer from your copy.
 
@@ -53,6 +53,10 @@ That's it. The mod is installed on the first start, and later changes are brough
 mouse on an option to read what it does. The user interface is in German, like the game.
 
 ## Building your own city
+
+<p align="center">
+  <img src="docs/images/mapeditor.jpg" width="800" alt="The map editor with a view of Berlin, the Brandenburg Gate selected, and the list of buildings on the right">
+</p>
 
 Click **Mapeditor** in the mod-kit, take one of the original cities as a template and change it, or start from scratch.
 The editor reminds you of what a working level needs, from streets to suppliers, and keeps backups of your work. The

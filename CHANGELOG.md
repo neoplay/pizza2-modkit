@@ -2,7 +2,8 @@
 
 ## v0.1.0
 
-The first release. It needs the German version 1.004 of the game, as sold on GOG.com.
+The first release. It needs the German version 1.004 of the game, as sold on
+[GOG.com](https://www.gog.com/en/game/pizza_connection_2).
 
 - **Picture:** wide view of the city and the restaurants on 16:9 and 21:9 monitors, on the whole screen or in a window,
   and a smoother view of the city
