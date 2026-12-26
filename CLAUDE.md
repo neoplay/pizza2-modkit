@@ -34,5 +34,8 @@ touching `src/patch.c` or adding a level feature, and extend it when you learn s
 
 ## Not verified yet
 
-Real Windows, cnc-ddraw scaling, the inside of a restaurant and 32:9 in widescreen, save and load, sound.
-Known gaps: custom levels probably have no city music; the options page has a black area in widescreen.
+Seen working on a user's 21:9 monitor: installation, campaign start, the scaled city view and loading the list of
+saved games. Tested in Wine only: restaurants (small ones), 16:9. Still open: medium and large restaurants, a full
+save and load cycle, sound.
+Known gaps: custom levels probably have no city music. In widescreen, in-game pages leave the left side black, and
+the city zoomed out completely has a black strip. Monitors wider than 24:9 get bars, see `MAX_WIDTH`.

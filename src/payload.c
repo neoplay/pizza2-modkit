@@ -320,7 +320,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    if (!patch_executable(&exe, width)) {
+    if (!patch_executable(&exe, width, options->reverse_drag)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);
         return false;

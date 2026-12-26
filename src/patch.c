@@ -5,12 +5,16 @@
 
 #include "hud_table.h"
 
+/* Wider views reach past the city map when zoomed out completely, which crashes the game. */
+#define MAX_WIDTH 1440
+
 #define IMAGE_BASE 0x400000u
 #define CODE_CAVE 0x55c500u /* zero padding at the end of .text */
 #define MIN_EXE_SIZE 0x17b000u
 
 /* Names compared by pointer inside the injected code. */
 #define NAME_FRAME 0x5762f8u            /* BG001.spr */
+#define NAME_INFO_BOX 0x575278u         /* RQ_MISSION.spr, tutorial and mission messages */
 #define NAME_FIRST_STATISTICS 0x575598u /* STATISTIK*.spr ... */
 #define NAME_LAST_STATISTICS 0x575de0u  /* ... SK_PERSONAL.spr */
 #define NAME_PAGE_BG002 0x5763c8u
@@ -34,7 +38,7 @@ int picture_width(int screen_width, int screen_height) {
     if (screen_height < 1) return ORIGINAL_WIDTH;
     int width = (int)(600LL * screen_width / screen_height / 8) * 8;
     if (width < ORIGINAL_WIDTH) return ORIGINAL_WIDTH;
-    return width > 2136 ? 2136 : width;
+    return width > MAX_WIDTH ? MAX_WIDTH : width;
 }
 
 static uint8_t* at(Patcher* p, uint32_t address) { return p->exe->data + (address - IMAGE_BASE); }
@@ -74,8 +78,7 @@ static int emit_short_jump(Code* code, int opcode) {
 
 static void land(Code* code, int displacement) { code->bytes[displacement] = (uint8_t)(code->size - displacement - 1); }
 
-/* Moves `code` into the cave and redirects `address` (overwriting `length` bytes) to it. */
-static void install_hook(Patcher* p, uint32_t address, int length, const Code* code) {
+static void append_to_cave(Patcher* p, const Code* code) {
     uint8_t* cave = at(p, p->cave);
     for (int i = 0; i < code->size; i++) {
         if (cave[i] != 0) {
@@ -84,11 +87,17 @@ static void install_hook(Patcher* p, uint32_t address, int length, const Code* c
         }
     }
     memcpy(cave, code->bytes, (size_t)code->size);
+    p->cave += (uint32_t)(code->size + 15) & ~15u;
+}
+
+/* Moves `code` into the cave and redirects `address` (overwriting `length` bytes) to it. */
+static void install_hook(Patcher* p, uint32_t address, int length, const Code* code) {
     Code jump = {{0}, 0};
     emit_branch(&jump, address, 0xe9, p->cave);
+    append_to_cave(p, code);
+    if (p->failed) return;
     memcpy(at(p, address), jump.bytes, 5);
     memset(at(p, address) + 5, 0x90, (size_t)(length - 5));
-    p->cave += (uint32_t)(code->size + 15) & ~15u;
 }
 
 /* Lets the game look for loose files before the PAK archives. */
@@ -103,7 +112,7 @@ static bool enable_loose_files(Patcher* p) {
 }
 
 /* Sprite windows, sub_4737f0(x, y, name, callback): the HUD frame stays at x=0, side panels
-   (x >= 512) and in-game statistics pages move to the right edge, the rest is centred. */
+   (x >= 512), the info box and in-game statistics pages move to the right edge, the rest is centred. */
 static void hook_sprite_windows(Patcher* p, uint32_t extra) {
     static const char entry[] = "\x6a\xff\x68\xeb\x9e\x55\x00";
     static const char cmp_x[] = "\x81\x7c\x24\x04", cmp_name[] = "\x81\x7c\x24\x0c", add_x[] = "\x81\x44\x24\x04";
@@ -116,6 +125,8 @@ static void hook_sprite_windows(Patcher* p, uint32_t extra) {
     int frame = emit_short_jump(&c, JE);
     emit(&c, cmp_x, 4), emit_u32(&c, 512);
     int panel = emit_short_jump(&c, JGE);
+    emit(&c, cmp_name, 4), emit_u32(&c, NAME_INFO_BOX);
+    int info_box = emit_short_jump(&c, JE);
     emit(&c, cmp_name, 4), emit_u32(&c, NAME_FIRST_STATISTICS);
     int other = emit_short_jump(&c, JB);
     emit(&c, cmp_name, 4), emit_u32(&c, NAME_LAST_STATISTICS);
@@ -124,6 +135,7 @@ static void hook_sprite_windows(Patcher* p, uint32_t extra) {
     emit(&c, add_x, 4), emit_u32(&c, extra / 2);
     int done = emit_short_jump(&c, JMP);
     land(&c, panel);
+    land(&c, info_box);
     land(&c, statistics);
     emit(&c, add_x, 4), emit_u32(&c, extra);
     land(&c, frame);
@@ -155,6 +167,76 @@ static void hook_picture_windows(Patcher* p, uint32_t extra) {
     install_hook(p, 0x47e9f5, 7, &c);
 }
 
+/* Redirects `address` after checking that it still holds `original`. */
+static void replace_code(Patcher* p, uint32_t address, const char* original, int length, const Code* code) {
+    if (memcmp(at(p, address), original, (size_t)length) != 0)
+        p->failed = true;
+    else
+        install_hook(p, address, length, code);
+}
+
+/* The picture on the options page is a gadget at x=0. */
+static void move_options_picture(Patcher* p, uint32_t extra) {
+    Code c = {{0}, 0};
+    emit(&c, "\x68", 1), emit_u32(&c, extra);  /* push x */
+    emit(&c, "\x68", 1), emit_u32(&c, 0x1f4c); /* push gadget id */
+    emit_branch(&c, p->cave, 0xe9, 0x53b7e6);
+    replace_code(p, 0x53b7df, "\x6a\x00\x68\x4c\x1f\x00\x00", 7, &c);
+}
+
+/* Drawing starts by looking up the cells in the corners of the view. Cells outside the map have no
+   tile and crashed the game once the view was larger than the map, as in small restaurants. */
+static void allow_view_beyond_map(Patcher* p) {
+    /* eax = index of cell ecx in map edx: that of its tile, or else its position in the array */
+    const uint32_t cell_index = p->cave;
+    Code c = {{0}, 0};
+    emit(&c, "\x8b\x41\x08\x85\xc0", 5); /* mov eax, [ecx+8]; test eax, eax */
+    int empty = emit_short_jump(&c, JE);
+    emit(&c, "\x8b\x00\xc3", 3); /* mov eax, [eax]; ret */
+    land(&c, empty);
+    emit(&c, "\x8b\xc1\x2b\x42\x4c", 5);             /* mov eax, ecx; sub eax, [edx+4ch] */
+    emit(&c, "\x51\x52\x99\xb9\x0c\x00\x00\x00", 8); /* push ecx; push edx; cdq; mov ecx, 12 */
+    emit(&c, "\xf7\xf9\x5a\x59\xc3", 5);             /* idiv ecx; pop edx; pop ecx; ret */
+    append_to_cave(p, &c);
+
+    static const struct {
+        uint32_t address, resume;
+        const char *original, *before, *after;
+        int length, before_length, after_length;
+    } lookups[] = {
+        /* top left: ecx = cell, edi = map */
+        {0x544248, 0x54424d, "\x8b\x51\x08\x8b\x02", "\x8b\xd7", "", 5, 2, 0},
+        {0x544257, 0x54425c, "\x8b\x49\x08\x8b\x01", "\x8b\xd7", "", 5, 2, 0},
+        /* bottom right: edi = cell, esi = map; the second one holds a pointer in ecx and pops edi */
+        {0x5442c7, 0x5442cc, "\x8b\x4f\x08\x8b\x01", "\x8b\xcf\x8b\xd6", "", 5, 4, 0},
+        {0x5442da, 0x5442e0, "\x8b\x47\x08\x5f\x8b\x00", "\x51\x8b\xcf\x8b\xd6", "\x59\x5f", 6, 5, 2},
+    };
+    for (size_t i = 0; i < sizeof lookups / sizeof *lookups; i++) {
+        Code hook = {{0}, 0};
+        emit(&hook, lookups[i].before, lookups[i].before_length);
+        emit_branch(&hook, p->cave, 0xe8, cell_index);
+        emit(&hook, lookups[i].after, lookups[i].after_length);
+        emit_branch(&hook, p->cave, 0xe9, lookups[i].resume);
+        replace_code(p, lookups[i].address, lookups[i].original, lookups[i].length, &hook);
+    }
+}
+
+/* Centres maps that are narrower than the view. esi = map; +2ch/+34h are the scroll limits,
+   +1016ch/+10168h the margins added to them (the left one is always 41h). */
+static void centre_narrow_maps(Patcher* p) {
+    Code c = {{0}, 0};
+    emit(&c, "\x8b\x56\x2c\x8b\x46\x34", 6);                      /* mov edx, [esi+2ch]; mov eax, [esi+34h] */
+    emit(&c, "\xc7\x86\x6c\x01\x01\x00\x41\x00\x00\x00", 10);     /* mov dword [esi+1016ch], 41h */
+    emit(&c, "\x2b\x86\x68\x01\x01\x00\x8d\x4a\x41\x3b\xc1", 11); /* sub eax, [esi+10168h]; lea ecx, [edx+41h]; cmp */
+    int wide_enough = emit_short_jump(&c, JGE);
+    emit(&c, "\x03\xc1\xd1\xf8", 4);                          /* add eax, ecx; sar eax, 1 */
+    emit(&c, "\x8b\xc8\x2b\xca\x89\x8e\x6c\x01\x01\x00", 10); /* mov ecx, eax; sub ecx, edx; mov [esi+1016ch], ecx */
+    emit(&c, "\x03\x86\x68\x01\x01\x00\x89\x46\x34", 9);      /* add eax, [esi+10168h]; mov [esi+34h], eax */
+    land(&c, wide_enough);
+    emit_branch(&c, p->cave, 0xe9, 0x543a2e);
+    replace_code(p, 0x543a21, "\x8b\x56\x2c\x8b\x46\x34", 6, &c);
+}
+
 static bool widen_executable(Patcher* p, uint32_t extra) {
     static const struct {
         uint32_t address, value;
@@ -177,12 +259,25 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
 
     hook_sprite_windows(p, extra);
     hook_picture_windows(p, extra);
+    move_options_picture(p, extra);
+    allow_view_beyond_map(p);
+    centre_narrow_maps(p);
     return !p->failed;
 }
 
-bool patch_executable(Buffer* exe, int width) {
+/* Right-button drag: the view normally follows the mouse, reversed the map does. The game has this as
+   an option but forgets it on exit, so the meaning of the unticked option is swapped instead. */
+static bool reverse_drag_direction(Patcher* p) {
+    uint8_t* branch = at(p, 0x425581); /* je, after: cmp dword [581230h], ebx */
+    if (memcmp(branch - 6, "\x39\x1d\x30\x12\x58\x00\x74\x1c", 8) != 0) return false;
+    *branch = JNE;
+    return true;
+}
+
+bool patch_executable(Buffer* exe, int width, bool reverse_drag) {
     Patcher p = {exe, CODE_CAVE, false};
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
+    if (reverse_drag && !reverse_drag_direction(&p)) return false;
     return width <= ORIGINAL_WIDTH || widen_executable(&p, (uint32_t)(width - ORIGINAL_WIDTH));
 }
 

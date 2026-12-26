@@ -7,7 +7,13 @@ GAME=${1:-}
 [ -f "$GAME/pizza2.exe" ] || { echo "usage: $0 GAME_DIR (an unmodified game folder)"; exit 2; }
 GAME=$(cd "$GAME" && pwd)
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+cleanup() { # Wine keeps writing to its prefixes until its servers have ended
+    for prefix in "$WORK"/prefix*; do
+        for option in -k -w; do env -i PATH="$PATH" HOME="$WORK/home" WINEPREFIX="$prefix" timeout 10 wineserver $option; done
+    done
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
 
 run_wine() { env -i HOME="$WORK/home" PATH="$PATH" LANG=C.UTF-8 WINEARCH=win32 WINEPREFIX="$PREFIX" \
     WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 60 wine "$@"; }
@@ -46,7 +52,7 @@ test_output() {
     modkit --resolution=1920x1080 --without=scaling --install
     [ ! -e "$DIR/ddraw.dll" ] && [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
     report $? "no widescreen without scaling"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 2 ]; report $? "everything off leaves executable and manifest"
     modkit --remove; report $? "remove succeeds"
     [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"

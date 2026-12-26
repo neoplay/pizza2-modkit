@@ -112,7 +112,7 @@ static bool manifest_save(const Manifest* manifest, const wchar_t* game_dir) {
     join(old_path, game_dir, OLD_MANIFEST);
     bool ok;
     if (manifest->count == 0) {
-        ok = !file_exists(path) || DeleteFileW(path);
+        ok = !file_exists(path) || delete_file(path);
     } else {
         size_t capacity = 200 + (size_t)manifest->count * (REL_CAP * 3 + 30);
         char* text = malloc(capacity);
@@ -152,12 +152,12 @@ static bool remove_entry(const Entry* entry, const wchar_t* game_dir) {
             if (has_backup) log_line(MSG_ORIGINAL_BESIDE, entry->path, BACKUP_SUFFIX);
             return true;
         }
-        if (!DeleteFileW(path)) {
+        if (!delete_file(path)) {
             log_line(MSG_DELETE_FAILED, entry->path);
             return false;
         }
     }
-    if (has_backup && file_exists(backup) && !MoveFileW(backup, path)) {
+    if (has_backup && file_exists(backup) && !move_file(backup, path, false)) {
         log_line(MSG_RESTORE_FAILED, entry->path);
         return false;
     }
@@ -254,7 +254,7 @@ static bool back_up(const wchar_t* path, const wchar_t* relative) {
         log_line(MSG_OLD_BACKUP, relative, BACKUP_SUFFIX);
         return false;
     }
-    if (!MoveFileW(path, backup)) {
+    if (!move_file(path, backup, false)) {
         log_line(MSG_BACKUP_FAILED, relative);
         return false;
     }

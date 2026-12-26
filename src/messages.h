@@ -59,6 +59,7 @@
 #define UI_LEVELS L"Eigene Level aus dem Ordner \"levels\""
 #define UI_WIDESCREEN L"Breitbild: mehr von der Stadt zeigen (braucht die Vergrößerung)"
 #define UI_SCALING L"Bild auf den ganzen Monitor vergrößern (cnc-ddraw)"
+#define UI_REVERSE_DRAG L"Rechte Maustaste zieht die Karte (Richtung umgekehrt)"
 #define UI_RESOLUTION L"Auflösung (auto oder z. B. 3440x1440)"
 #define UI_PLAY L"Spielen"
 #define UI_INSTALL L"Nur installieren"

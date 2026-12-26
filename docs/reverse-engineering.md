@@ -75,10 +75,28 @@ Derived from the order of the goal titles in `language.ldf`; spot-checked agains
 | 20 | blow up headquarters | 42 | market share: seniors |
 | 21 | 5 good restaurants | 43 | market share: tourists |
 
+## Dragging the view
+
+`0x42557b` applies right-button drags: the deltas at `0x580ef8`/`0x580efc` are added to the view position, or
+subtracted if `0x581230` is set. That flag belongs to the in-game option "Scrollrichtung umkehren" and is not
+saved. The patch swaps the branch at `0x425581`, so the option still toggles between both directions.
+
+## Isometric maps
+
+City and restaurant interiors share one renderer (`this` is the map object). `+0x0c`/`+0x10` cell size, `+0x1c`/`+0x20`
+columns and rows, `+0x24`/`+0x28` view position, `+0x2c`..`+0x38` scroll limits, `+0x10168`..`+0x10174` margins,
+`+0x4c` array of 12-byte cells whose third field points to the tile (null outside the map).
+
+- `sub_544100` finds the cells in the corners of the view with `sub_543d20`. It used to dereference the null tile
+  when the view was larger than the map: a small restaurant is about 750 pixels wide, the 21:9 view 1228.
+- `sub_543820` computes the scroll limits. The patch at `0x543a21` centres maps narrower than the view.
+- Fully zoomed out, a picture of 1600 pixels or more still crashes in `sub_543d20`; the cause is not understood.
+  At 21:9 this zoom level shows black on the right and a city name bar that is too short.
+
 ## Widescreen
 
 The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down
-to a multiple of 8 and limited to 800..2136. cnc-ddraw scales it to the monitor.
+to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
 
 - Display mode: `0x56d604` (width), `0x56d608` (height).
 - City viewport: `0x577180`/`0x577184` (current) and `0x577188`/`0x57718c` (default), 596x551.
@@ -87,6 +105,9 @@ to a multiple of 8 and limited to 800..2136. cnc-ddraw scales it to the monitor.
 - `BG001.spr` is the HUD frame. Its gadgets have fixed positions; those of the right-hand group are listed in
   `src/hud_table.h`.
 - The minimap window is created at `0x42190e`.
+- The picture on the options page (`OP_BACK.<id>.spr`) is a gadget created at `0x53b7e8`.
+- `RQ_MISSION.spr` is the info box for tutorial and mission messages. Its right edge is cut to fit the HUD
+  frame, so it moves with the right-hand panels.
 
 ### 8-bit sprites (`.spr`)
 

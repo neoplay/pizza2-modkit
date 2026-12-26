@@ -50,6 +50,26 @@ bool read_file(const wchar_t* path, Buffer* out) {
     return ok;
 }
 
+/* Virus scanners and indexers briefly lock files that were just written. */
+static bool wait_if_locked(int attempt) {
+    DWORD error = GetLastError();
+    if (attempt >= 20 || (error != ERROR_SHARING_VIOLATION && error != ERROR_ACCESS_DENIED)) return false;
+    Sleep(50);
+    return true;
+}
+
+bool move_file(const wchar_t* from, const wchar_t* to, bool replace) {
+    for (int attempt = 0; !MoveFileExW(from, to, replace ? MOVEFILE_REPLACE_EXISTING : 0); attempt++)
+        if (!wait_if_locked(attempt)) return false;
+    return true;
+}
+
+bool delete_file(const wchar_t* path) {
+    for (int attempt = 0; !DeleteFileW(path); attempt++)
+        if (!wait_if_locked(attempt)) return false;
+    return true;
+}
+
 bool write_file(const wchar_t* path, const void* data, uint32_t size) {
     wchar_t temp[PATH_CAP];
     format_path(temp, PATH_CAP, L"%ls.tmp-modkit", path);
@@ -57,7 +77,7 @@ bool write_file(const wchar_t* path, const void* data, uint32_t size) {
     if (!file) return false;
     bool ok = fwrite(data, 1, size, file) == size;
     if (fclose(file) != 0) ok = false;
-    if (ok) ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+    if (ok) ok = move_file(temp, path, true);
     if (!ok) DeleteFileW(temp);
     return ok;
 }

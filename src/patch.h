@@ -12,7 +12,7 @@
 int picture_width(int screen_width, int screen_height);
 
 /* Patches the executable in memory. Returns false, without a usable result, for unknown versions. */
-bool patch_executable(Buffer* exe, int width);
+bool patch_executable(Buffer* exe, int width, bool reverse_drag);
 
 /* Builds a frame sprite of the given width from the original 800x600 one. */
 bool widen_frame_sprite(const Buffer* sprite, int width, Buffer* out);

@@ -11,6 +11,7 @@ typedef struct {
     bool levels;
     bool widescreen; /* needs scaling: monitors do not offer the wide display modes */
     bool scaling;
+    bool reverse_drag; /* right-button drag moves the map instead of the view */
     int screen_width;
     int screen_height;
 } Options;

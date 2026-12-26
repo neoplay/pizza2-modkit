@@ -29,6 +29,10 @@ bool read_file(const wchar_t* path, Buffer* out);
 /* Writes to a temporary file first, so a failure never leaves a half-written target. */
 bool write_file(const wchar_t* path, const void* data, uint32_t size);
 
+/* Both retry for up to a second while another program holds the file. */
+bool move_file(const wchar_t* from, const wchar_t* to, bool replace);
+bool delete_file(const wchar_t* path);
+
 void buffer_free(Buffer* buffer);
 uint64_t hash_bytes(const uint8_t* data, uint32_t size); /* FNV-1a */
 uint32_t read_u32(const uint8_t* p);
