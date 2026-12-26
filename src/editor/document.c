@@ -82,11 +82,9 @@ static bool load_ground(Assets* assets, const wchar_t* kit_dir, Document* docume
     return ok;
 }
 
-static void load_surfaces(Document* document, const wchar_t* kit_dir) {
-    wchar_t path[PATH_CAP];
+void document_load_surfaces(Document* document, const wchar_t* path) {
     Buffer file;
     const uint32_t cells = (uint32_t)(document->map.columns * document->map.rows);
-    level_path(path, kit_dir, document->id, L"sfc");
     if (!file_exists(path) || !read_file(path, &file)) return;
     bool ok = file.size == cells;
     for (uint32_t i = 0; ok && i < cells; i++) ok = file.data[i] < SURFACE_COUNT;
@@ -129,7 +127,10 @@ bool document_open(Document* document, Assets* assets, const wchar_t* kit_dir, c
         ok = false;
     }
     if (!ok) log_line(MSG_EDITOR_BAD_MAP, id);
-    if (ok && document->own_ground) load_surfaces(document, kit_dir);
+    if (ok && document->own_ground) {
+        level_path(path, kit_dir, id, L"sfc");
+        document_load_surfaces(document, path);
+    }
     return ok;
 }
 
@@ -192,6 +193,20 @@ void document_close(Document* document) {
     free(document->surfaces);
     map_free(&document->map);
     memset(document, 0, sizeof *document);
+}
+
+void document_replace(Document* document, Map map, const uint32_t* ground) {
+    forget_steps(document, 0);
+    free(document->surfaces);
+    document->surfaces = NULL;
+    map_free(&document->map);
+    document->map = map;
+    if (ground) {
+        memcpy(document->ground, ground, (size_t)GROUND_WIDTH * GROUND_HEIGHT * sizeof *ground);
+        document->own_ground = true;
+    }
+    document->history_position = 0;
+    document->saved_position = -1;
 }
 
 bool document_changed(const Document* document) { return document->history_position != document->saved_position; }

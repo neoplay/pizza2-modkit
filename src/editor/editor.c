@@ -10,6 +10,8 @@
 #include "../game_dir.h"
 #include "../level.h"
 #include "../messages.h"
+#include "autosave.h"
+#include "backup.h"
 #include "canvas.h"
 #include "categories.h"
 #include "check.h"
@@ -23,6 +25,7 @@
 #include "report.h"
 #include "settings.h"
 #include "settings_dialog.h"
+#include "versions_dialog.h"
 #include "scene.h"
 
 /* What the ground tool can do. The last one copies. */
@@ -51,11 +54,13 @@ enum {
     ID_CITY,
     ID_REPORT
 };
+enum { TIMER_AUTOSAVE = 2, AUTOSAVE_SECONDS = 120 };
 enum { TIMER_CHECK = 1, CHECK_DELAY = 300 /* ms after the last change */ };
 enum {
     CMD_NEW = 100,
     CMD_SAVE,
     CMD_SETTINGS,
+    CMD_VERSIONS,
     CMD_MODKIT,
     CMD_QUIT,
     CMD_UNDO,
@@ -374,7 +379,8 @@ static void list_levels(void) {
     if (level_count == 0) AppendMenuW(open_menu, MF_STRING | MF_GRAYED, 0, L"-");
 }
 
-static bool save_level(void) {
+/* `keep_previous`: the files as they are now stay as an earlier version. */
+static bool save_level(bool keep_previous) {
     wchar_t text[80];
     if (!canvas.document) return true;
     if (!check_enough_lanes(&document.map, &document.map.networks[CAR_LANES])) {
@@ -387,6 +393,7 @@ static bool save_level(void) {
             free(dense.nodes);
         }
     }
+    if (keep_previous && !backup_before_saving(window, kit_dir, document.id)) return false;
     Buffer preview;
     if (!preview_encode(&scene, &document.map, &assets, &preview)) return false;
     const bool saved = document_save(&document, &assets, kit_dir, &preview);
@@ -395,6 +402,7 @@ static bool save_level(void) {
         show_error();
         return false;
     }
+    autosave_remove(kit_dir, document.id);
     update_title();
     format_path(text, 80, ED_STATUS_SAVED, document.id);
     SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)text);
@@ -403,7 +411,7 @@ static bool save_level(void) {
 
 static void save_and_warn(void) {
     wchar_t problem[1000], text[1400];
-    if (!canvas.document || !save_level() || !describe_severe_problems(problem, 1000)) return;
+    if (!canvas.document || !save_level(true) || !describe_severe_problems(problem, 1000)) return;
     format_path(text, 1400, ED_SAVED_SEVERE, problem);
     MessageBoxW(window, text, ED_TITLE, MB_OK | MB_ICONWARNING);
 }
@@ -411,11 +419,34 @@ static void save_and_warn(void) {
 /* Returns false if the user wants to go on editing. */
 static bool may_discard(void) {
     wchar_t text[TITLE_SIZE + 80], name[TITLE_SIZE];
-    if (!canvas.document || !document_changed(&document)) return true;
+    if (!canvas.document) return true;
+    if (!document_changed(&document)) {
+        autosave_remove(kit_dir, document.id);
+        return true;
+    }
     wide_title(name);
     format_path(text, TITLE_SIZE + 80, ED_ASK_SAVE, name);
     const int answer = MessageBoxW(window, text, ED_TITLE, MB_YESNOCANCEL | MB_ICONQUESTION);
-    return answer == IDNO || (answer == IDYES && save_level());
+    if (answer == IDNO) autosave_remove(kit_dir, document.id);
+    return answer == IDNO || (answer == IDYES && save_level(true));
+}
+
+/* Offers what a crash left. */
+static void recover_changes(void) {
+    wchar_t text[400], name[TITLE_SIZE];
+    SYSTEMTIME time;
+    if (!autosave_found(kit_dir, document.id, &time)) return;
+    MultiByteToWideChar(CP_UTF8, 0, document.title, -1, name, TITLE_SIZE);
+    format_path(text, 400, ED_RECOVER, name, time.wDay, time.wMonth, time.wYear, time.wHour, time.wMinute);
+    if (MessageBoxW(window, text, ED_TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES)
+        autosave_remove(kit_dir, document.id);
+    else if (!autosave_recover(&document, &assets, kit_dir))
+        MessageBoxW(window, ED_RECOVER_FAILED, ED_TITLE, MB_OK | MB_ICONWARNING);
+}
+
+static void protect_changes(void) {
+    if (canvas.document && canvas.drag == DRAG_NONE && !autosave_write(&document, &assets, kit_dir))
+        SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)ED_AUTOSAVE_FAILED);
 }
 
 static void open_level(const char* id) {
@@ -428,6 +459,7 @@ static void open_level(const char* id) {
     canvas.document = NULL;
     log_clear();
     if (document_open(&document, &assets, kit_dir, game_dir, id, scene.ground)) {
+        recover_changes();
         canvas.document = &document;
         format_path(wide_id, 4, L"%hs", id);
         WritePrivateProfileStringW(SETTINGS_SECTION, L"editor_level", wide_id, config_path);
@@ -441,6 +473,15 @@ static void open_level(const char* id) {
     update_title();
     update_status();
     if (!canvas.document) show_error();
+}
+
+static void choose_version(void) {
+    char id[4];
+    if (!canvas.document || !may_discard()) return;
+    strcpy(id, document.id);
+    const bool restored = versions_dialog(window, font, dpi, kit_dir, id);
+    if (restored || document_changed(&document)) open_level(id); /* the second: the changes were given up */
+    if (restored) list_levels();
 }
 
 static void edit_settings(void) {
@@ -458,7 +499,7 @@ static void new_level(void) {
         document_clear(&document);
         ground_fill(&canvas, SURFACE_PAVEMENT);
     }
-    save_level();              /* from now on the level has a map of its own */
+    save_level(false);         /* from now on the level has a map of its own */
     if (empty) open_level(id); /* nothing to take back */
     list_levels();
     edit_settings(); /* starts with those of the base city */
@@ -466,7 +507,7 @@ static void new_level(void) {
 
 static void start_modkit(void) {
     wchar_t path[PATH_CAP], problem[1000], text[1400];
-    if (!save_level()) return;
+    if (!save_level(true)) return;
     if (canvas.document && describe_severe_problems(problem, 1000)) {
         format_path(text, 1400, ED_SEVERE, problem);
         if (MessageBoxW(window, text, ED_TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;
@@ -656,6 +697,9 @@ static void on_command(int id, int code) {
         case CMD_NEW:
             new_level();
             break;
+        case CMD_VERSIONS:
+            choose_version();
+            break;
         case CMD_SETTINGS:
             edit_settings();
             break;
@@ -731,12 +775,16 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
             return 0;
         case WM_TIMER:
             if (wparam == TIMER_CHECK) find_problems();
+            if (wparam == TIMER_AUTOSAVE) protect_changes();
             return 0;
         case WM_DRAWITEM:
             palette_draw_item(&palette, (const DRAWITEMSTRUCT*)lparam);
             return TRUE;
         case WM_MOUSEWHEEL: /* reaches the window when the list or nothing has the focus */
             return SendMessageW(palette.list, message, wparam, lparam);
+        case WM_QUERYENDSESSION: /* Windows shuts down */
+            protect_changes();
+            return TRUE;
         case WM_CLOSE:
             if (may_discard()) DestroyWindow(handle);
             return 0;
@@ -785,6 +833,7 @@ static void create_menu(void) {
     AppendMenuW(file_menu, MF_POPUP, (UINT_PTR)open_menu, ED_MENU_OPEN);
     AppendMenuW(file_menu, MF_STRING, CMD_SETTINGS, ED_MENU_SETTINGS);
     AppendMenuW(file_menu, MF_STRING, CMD_SAVE, ED_MENU_SAVE);
+    AppendMenuW(file_menu, MF_STRING, CMD_VERSIONS, ED_MENU_VERSIONS);
     AppendMenuW(file_menu, MF_STRING, CMD_MODKIT, ED_MENU_MODKIT);
     AppendMenuW(file_menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(file_menu, MF_STRING, CMD_QUIT, ED_MENU_QUIT);
@@ -921,6 +970,9 @@ static int run_window(HINSTANCE instance, int show) {
     else
         PostMessageW(window, WM_COMMAND, CMD_NEW, 0);
 
+    SetTimer(window, TIMER_AUTOSAVE,
+             1000 * GetPrivateProfileIntW(SETTINGS_SECTION, L"editor_autosave_seconds", AUTOSAVE_SECONDS, config_path),
+             NULL);
     HACCEL all_keys = create_accelerators(false), typing_keys = create_accelerators(true);
     MSG message;
     while (GetMessageW(&message, NULL, 0, 0) > 0) {
@@ -1136,6 +1188,110 @@ static bool check_composites(const Map* map) {
     return loose <= 1; /* the prison in Rio lacks a part */
 }
 
+static bool put_text(const wchar_t* dir, const wchar_t* extension, const char* text) {
+    wchar_t path[PATH_CAP];
+    format_path(path, PATH_CAP, L"%ls\\levels\\z00.%ls", dir, extension);
+    return write_file(path, text, (uint32_t)strlen(text));
+}
+
+static bool has_text(const wchar_t* dir, const wchar_t* extension, const char* text) {
+    wchar_t path[PATH_CAP];
+    Buffer file;
+    format_path(path, PATH_CAP, L"%ls\\levels\\z00.%ls", dir, extension);
+    if (!text) return !file_exists(path);
+    if (!read_file(path, &file)) return false;
+    const bool same = strcmp((const char*)file.data, text) == 0;
+    buffer_free(&file);
+    return same;
+}
+
+/* 20 versions of today, two of each day before. */
+static bool check_kept_versions(void) {
+    static wchar_t stamps[60][STAMP_SIZE];
+    const SYSTEMTIME now = {.wYear = 2026, .wMonth = 3, .wDay = 5, .wHour = 23};
+    int kept = 0;
+    for (int i = 0; i < 20; i++) format_path(stamps[i], STAMP_SIZE, L"2026-03-05 %02d.00.00", 22 - i);
+    for (int i = 0; i < 40; i++) {
+        const int day = 4 - i / 2; /* of March, then of February */
+        format_path(stamps[20 + i], STAMP_SIZE, L"2026-%02d-%02d %02d.00.00", day > 0 ? 3 : 2, day > 0 ? day : day + 28,
+                    20 - i % 2);
+    }
+    for (int i = 0; i < 60; i++) kept += backup_is_kept(stamps, i, &now);
+    return kept == 10 + 13 && backup_is_kept(stamps, 20, &now) && !backup_is_kept(stamps, 21, &now);
+}
+
+/* Earlier versions, in a folder of its own. */
+static bool check_backups(const wchar_t* dir) {
+    static wchar_t stamps[MAX_BACKUPS][STAMP_SIZE];
+    bool ok = put_text(dir, L"txt", "one") && put_text(dir, L"iso", "map") && backup_create(dir, "z00") &&
+              backup_create(dir, "z00") && backup_list(dir, "z00", stamps) == 1; /* nothing changed */
+    ok = ok && put_text(dir, L"txt", "two") && put_text(dir, L"tga", "ground") && backup_create(dir, "z00") &&
+         backup_list(dir, "z00", stamps) == 2 && put_text(dir, L"txt", "three");
+    ok = ok && backup_restore(dir, "z00", stamps[1]) && has_text(dir, L"txt", "one") && has_text(dir, L"iso", "map") &&
+         has_text(dir, L"tga", NULL) && backup_list(dir, "z00", stamps) == 3; /* the third is what was there before */
+    ok = ok && backup_restore(dir, "z00", stamps[0]) && has_text(dir, L"txt", "three") && has_text(dir, L"tga", "ground");
+    for (int i = 0; ok && i < 15; i++) {
+        char text[8];
+        snprintf(text, sizeof text, "%d", i);
+        ok = put_text(dir, L"txt", text) && backup_create(dir, "z00");
+    }
+    return ok && backup_list(dir, "z00", stamps) == 10;
+}
+
+/* What is written while editing has to bring back the map and the ground. */
+static bool check_autosave(const wchar_t* dir) {
+    Document edited;
+    Buffer before, after;
+    SYSTEMTIME time;
+    if (!document_create(dir, game_dir, "ber", "z01", "Test") ||
+        !document_open(&edited, &assets, dir, game_dir, "z01", scene.ground))
+        return false;
+    bool ok = autosave_write(&edited, &assets, dir) && !autosave_found(dir, "z01", &time); /* nothing to protect */
+    Change change = {.cell = 5000, .after = {2124, false}};
+    document_apply(&edited, &change, 1);
+    edited.own_ground = true;
+    scene.ground[1234] = 0xff123456;
+    ok = ok && autosave_write(&edited, &assets, dir) && autosave_found(dir, "z01", &time) &&
+         map_save(&edited.map, &assets.objects, &before);
+    document_close(&edited);
+    ok = ok && document_open(&edited, &assets, dir, game_dir, "z01", scene.ground) && scene.ground[1234] != 0xff123456 &&
+         autosave_recover(&edited, &assets, dir) && document_changed(&edited) && scene.ground[1234] == 0xff123456 &&
+         map_save(&edited.map, &assets.objects, &after) && after.size == before.size &&
+         memcmp(after.data, before.data, after.size) == 0;
+    autosave_remove(dir, "z01");
+    return ok && !autosave_found(dir, "z01", &time) && !backup_exists(dir, "z01");
+}
+
+static void remove_folder(const wchar_t* path) {
+    wchar_t pattern[PATH_CAP], child[PATH_CAP];
+    WIN32_FIND_DATAW found;
+    format_path(pattern, PATH_CAP, L"%ls\\*", path);
+    HANDLE search = FindFirstFileW(pattern, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(found.cFileName, L".") == 0 || wcscmp(found.cFileName, L"..") == 0) continue;
+            format_path(child, PATH_CAP, L"%ls\\%ls", path, found.cFileName);
+            if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                remove_folder(child);
+            else
+                DeleteFileW(child);
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    RemoveDirectoryW(path);
+}
+
+static bool check_versions(void) {
+    wchar_t temp[PATH_CAP], dir[PATH_CAP], levels_dir[PATH_CAP];
+    GetTempPathW(PATH_CAP, temp);
+    format_path(dir, PATH_CAP, L"%lspizza2-check-%lu", temp, GetCurrentProcessId());
+    format_path(levels_dir, PATH_CAP, L"%ls\\levels", dir);
+    if (!CreateDirectoryW(dir, NULL) || !CreateDirectoryW(levels_dir, NULL)) return false;
+    const bool ok = check_kept_versions() && check_backups(dir) && check_autosave(dir);
+    remove_folder(dir); /* made just now */
+    return ok;
+}
+
 static int count_matches(const wchar_t* search) {
     int count = 0;
     for (int i = 0; i < assets.objects.count; i++)
@@ -1258,7 +1414,7 @@ static int check_all_cities(void) {
     palette.assets = &assets;
     UsualRange usual;
     int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings() + !check_categories() + !check_names() +
-                   !check_palette();
+                   !check_versions() + !check_palette();
     /* the cities themselves show that every required kind is usual, and that suppliers are five */
     for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
     if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;

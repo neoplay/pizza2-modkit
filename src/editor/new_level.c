@@ -6,6 +6,7 @@
 #include "../level.h"
 #include "../messages.h"
 #include "../pak.h"
+#include "backup.h"
 #include "dialog.h"
 #include "document.h"
 
@@ -52,7 +53,7 @@ static bool find_free_id(char id[4]) {
         wchar_t path[PATH_CAP];
         snprintf(id, 4, "z%c%c", digits[i / 36], digits[i % 36]);
         format_path(path, PATH_CAP, L"%ls\\levels\\%hs.txt", dialog.kit_dir, id);
-        if (!file_exists(path)) return true;
+        if (!file_exists(path) && !backup_exists(dialog.kit_dir, id)) return true; /* no versions of another level */
     }
     return false;
 }

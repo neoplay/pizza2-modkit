@@ -7,7 +7,7 @@
 
 /* The whole ground picture squeezed into a square. The sprite holds plain palette indices without run-length encoding. */
 enum {
-    SIDE = 128,
+    SIDE = PREVIEW_SIDE,
     HEADER_SIZE = 33,
     PALETTE_SIZE = PALETTE_COLOURS * 3,
     FILE_SIZE = HEADER_SIZE + SIDE * SIDE + PALETTE_SIZE
@@ -63,6 +63,17 @@ bool preview_encode(Scene* scene, const Map* map, Assets* assets, Buffer* out) {
     write_header(out->data);
     quantize(small, SIDE, SIDE, out->data + HEADER_SIZE + SIDE * SIDE, indices);
     for (int i = 0; i < SIDE * SIDE; i++) out->data[HEADER_SIZE + i] = (uint8_t)indices[i];
+    return true;
+}
+
+bool preview_decode(const Buffer* file, uint32_t pixels[PREVIEW_SIDE * PREVIEW_SIDE]) {
+    uint8_t header[HEADER_SIZE];
+    write_header(header);
+    if (file->size != FILE_SIZE || memcmp(file->data, header, HEADER_SIZE) != 0) return false;
+    for (int i = 0; i < SIDE * SIDE; i++) {
+        const uint8_t* colour = file->data + HEADER_SIZE + SIDE * SIDE + file->data[HEADER_SIZE + i] * 3;
+        pixels[i] = (uint32_t)(colour[2] << 16 | colour[1] << 8 | colour[0]);
+    }
     return true;
 }
 

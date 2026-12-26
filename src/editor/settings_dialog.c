@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../messages.h"
+#include "backup.h"
 #include "dialog.h"
 #include "new_level.h"
 #include "settings.h"
@@ -19,6 +20,7 @@ static struct {
     int dpi;
     Settings cities[CITY_COUNT];
     Document* document;
+    const wchar_t* kit_dir;
     wchar_t path[PATH_CAP];
     char* text; /* of the file */
     bool done, saved;
@@ -111,6 +113,7 @@ static bool save(void) {
         format_path(text, 200, ED_SET_BAD_SUM, sum);
         return complain(text, dialog.controls[SETTING_CITIZENS][0]);
     }
+    if (!backup_before_saving(dialog.window, dialog.kit_dir, dialog.document->id)) return false;
     char* changed = settings_write(dialog.text, &settings, name);
     const bool ok = write_file(dialog.path, changed, (uint32_t)strlen(changed));
     free(changed);
@@ -204,6 +207,7 @@ bool settings_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, co
     wchar_t name[TITLE_SIZE];
     memset(&dialog, 0, sizeof dialog);
     dialog.document = document;
+    dialog.kit_dir = kit_dir;
     dialog.font = font;
     dialog.dpi = dpi;
     format_path(dialog.path, PATH_CAP, L"%ls\\levels\\%hs.txt", kit_dir, document->id);

@@ -45,6 +45,13 @@ bool document_save(Document* document, const Assets* assets, const wchar_t* kit_
 void document_close(Document* document);
 bool document_changed(const Document* document);
 
+/* Puts another map, which now belongs to the document, and ground (NULL: stays) in the place of the present ones. This
+   cannot be taken back, and the document counts as changed. */
+void document_replace(Document* document, Map map, const uint32_t* ground);
+
+/* Reads the list of surfaces if there is a valid one. */
+void document_load_surfaces(Document* document, const wchar_t* path);
+
 /* Applies changes as one step. `changes` needs cell and after; no change at all is not recorded. */
 void document_apply(Document* document, Change* changes, int count);
 

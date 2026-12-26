@@ -539,6 +539,25 @@
 #define ED_STATUS_SAVED L"Gespeichert: levels\\%hs.iso"
 #define ED_STATUS_SELECTED L"%d ausgewählt"
 
+/* Earlier versions and unsaved changes. */
+#define ED_MENU_VERSIONS L"&Frühere Version …"
+#define ED_VERSIONS_TITLE L"Frühere Versionen"
+#define ED_VERSIONS_NONE L"Von diesem Level gibt es noch keine früheren Versionen. Sie entstehen beim Speichern."
+#define ED_VERSIONS_HINT                                                                                                   \
+    L"Der jetzige Stand wird vorher ebenfalls gesichert, du kannst also wieder zurück. Aufgehoben werden die letzten 10 " \
+    L"Versionen und zwei Wochen lang die letzte jedes Tages."
+#define ED_VERSION_ENTRY L"%.2ls.%.2ls.%.4ls, %.2ls:%.2ls Uhr   %ls"
+#define ED_VERSION_NO_PICTURE L"keine Vorschau"
+#define ED_VERSION_RESTORE L"Zurückholen"
+#define ED_VERSION_FAILED L"Diese Version konnte nicht zurückgeholt werden."
+#define ED_BACKUP_FAILED \
+    L"Der bisherige Stand konnte nicht gesichert werden. Ist die Festplatte voll?\n\nTrotzdem speichern?"
+#define ED_RECOVER                                                                                                   \
+    L"Der Editor wurde beim letzten Mal nicht normal beendet. Von „%ls“ gibt es ungespeicherte Änderungen vom " \
+    L"%02d.%02d.%04d, %02d:%02d Uhr.\n\nWiederherstellen?"
+#define ED_RECOVER_FAILED L"Die ungespeicherten Änderungen konnten nicht gelesen werden."
+#define ED_AUTOSAVE_FAILED L"Schutz vor Abstürzen: Die Änderungen konnten nicht zwischengespeichert werden."
+
 /* Settings of a level. */
 #define ED_MENU_SETTINGS L"Level-&Einstellungen …\tF9"
 #define ED_SETTINGS_TITLE L"Level-Einstellungen"
