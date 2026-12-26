@@ -52,7 +52,7 @@
 #define MSG_BAD_RESOLUTION L"Auflösung bitte als \"auto\" oder z. B. \"3440x1440\" angeben."
 #define MSG_CLI_USAGE L"Nichts zu tun: --install oder --remove angeben."
 
-#define UI_TITLE L"Mod-Kit für Pizza Connection 2"
+#define UI_TITLE L"Pizza2-Modkit"
 #define UI_GAME_DIR L"Spielordner (mit pizza2.exe)"
 #define UI_BROWSE L"Auswählen …"
 #define UI_BROWSE_TITLE L"Ordner mit pizza2.exe auswählen"

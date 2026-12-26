@@ -1,4 +1,4 @@
-# PC2-ModKit
+# Pizza2-Modkit
 
 Win32 program in C that patches a user's own copy of Pizza Connection 2. Background on the game's file
 formats, addresses and the reasons behind the patches: `docs/reverse-engineering.md`. Read it before

@@ -255,7 +255,7 @@ static int run_window(HINSTANCE instance) {
     memset(&class_info, 0, sizeof class_info);
     class_info.lpfnWndProc = window_proc;
     class_info.hInstance = instance;
-    class_info.lpszClassName = L"PC2ModKit";
+    class_info.lpszClassName = L"Pizza2Modkit";
     class_info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
     class_info.hCursor = LoadCursor(NULL, IDC_ARROW);
     class_info.hIcon = LoadIcon(NULL, IDI_APPLICATION);

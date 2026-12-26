@@ -6,9 +6,9 @@ LDFLAGS := -static -mwindows -s
 LDLIBS  := -lole32 -lshell32 -lgdi32 -luuid
 
 BUILD   := build
-EXE     := $(BUILD)/PC2-ModKit.exe
+EXE     := $(BUILD)/Pizza2-Modkit.exe
 CRASHLOG := $(BUILD)/modkit_crashlog.dll
-PACKAGE := $(BUILD)/PC2-ModKit
+PACKAGE := $(BUILD)/Pizza2-Modkit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
 $(EXE): $(OBJECTS)
@@ -35,7 +35,7 @@ package: $(EXE)
 	rm -rf $(PACKAGE) $(PACKAGE).zip
 	mkdir -p $(PACKAGE)
 	cp -r $(EXE) README.md levels third_party/cnc-ddraw $(PACKAGE)/
-	cd $(BUILD) && python3 -m zipfile -c PC2-ModKit.zip PC2-ModKit
+	cd $(BUILD) && python3 -m zipfile -c Pizza2-Modkit.zip Pizza2-Modkit
 
 test: $(EXE)
 	tests/run_tests.sh "$(GAME_DIR)"

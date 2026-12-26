@@ -25,7 +25,7 @@ setup() {
     PREFIX=$WORK/prefix-$1 KIT=$WORK/kit-$1 GROUP=$1
     cp -a "$WORK/prefix" "$PREFIX"
     mkdir -p "$KIT"
-    cp -r "$ROOT/build/PC2-ModKit.exe" "$ROOT/levels" "$ROOT/third_party/cnc-ddraw" "$KIT/"
+    cp -r "$ROOT/build/Pizza2-Modkit.exe" "$ROOT/levels" "$ROOT/third_party/cnc-ddraw" "$KIT/"
 }
 report() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; sed 's/^/      /' "$KIT/modkit-log.txt"; fi; }
 new_game() { # the large archives are only linked
@@ -35,7 +35,7 @@ new_game() { # the large archives are only linked
     cp -r --no-preserve=mode "$GAME/Isokarten" "$DIR/"
     ln -s "$GAME"/Resources/* "$DIR/Resources/"
 }
-modkit() { run_wine "$KIT/PC2-ModKit.exe" "--game=Z:${DIR//\//\\}" "$@"; }
+modkit() { run_wine "$KIT/Pizza2-Modkit.exe" "--game=Z:${DIR//\//\\}" "$@"; }
 fingerprint() { (cd "$DIR" && { find . -type f -print0 | sort -z | xargs -0 sha256sum; find . -type d | sort; } | sha256sum); }
 golden() { (cd "$DIR" && sha256sum "$2" | cut -d' ' -f1 | grep -qx "$(awk -v k="$1" '$2==k{print $1}' "$ROOT/tests/golden.txt")"); }
 

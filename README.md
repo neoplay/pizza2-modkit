@@ -1,4 +1,4 @@
-# PC2-ModKit
+# Pizza2-Modkit
 
 An unofficial mod-kit for the 2000 PC game *Pizza Connection 2* (*Fast Food Tycoon 2*). It makes the
 game more comfortable on current computers and lets you add your own content.
@@ -12,7 +12,7 @@ removed again at any time.
 ## Usage
 
 1. Unpack the release into its own folder.
-2. Start `PC2-ModKit.exe` and select your game folder.
+2. Start `Pizza2-Modkit.exe` and select your game folder.
 3. Click **Spielen** ("Play").
 
 The user interface is in German, like the supported version of the game.
@@ -22,8 +22,8 @@ The user interface is in German, like the supported version of the game.
 The program is cross-compiled on Linux with MinGW-w64 (`gcc-mingw-w64-i686` on Debian and Ubuntu):
 
 ```sh
-make            # build/PC2-ModKit.exe
-make package    # build/PC2-ModKit.zip
+make            # build/Pizza2-Modkit.exe
+make package    # build/Pizza2-Modkit.zip
 ```
 
 The tests need Wine with 32-bit support and an unmodified game folder. They only work on copies:

@@ -117,7 +117,7 @@ static bool manifest_save(const Manifest* manifest, const wchar_t* game_dir) {
     } else {
         size_t capacity = 200 + (size_t)manifest->count * (REL_CAP * 3 + 30);
         char* text = malloc(capacity);
-        int size = snprintf(text, capacity, "# Created by PC2-ModKit and needed to remove the mod. Please keep.\r\n");
+        int size = snprintf(text, capacity, "# Created by Pizza2-Modkit and needed to remove the mod. Please keep.\r\n");
         for (int i = 0; i < manifest->count; i++) {
             const Entry* entry = &manifest->entries[i];
             char name[REL_CAP * 3];
