@@ -1,5 +1,7 @@
 #include "assets.h"
 
+#include "composites.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,11 +46,16 @@ bool assets_open(Assets* assets, const wchar_t* game_dir) {
     const size_t count = (size_t)assets->objects.count;
     assets->sprites = calloc(count, sizeof *assets->sprites);
     assets->loaded = calloc(count, sizeof *assets->loaded);
+    assets->pictures = calloc(count, sizeof *assets->pictures);
     return true;
 }
 
 void assets_close(Assets* assets) {
-    for (int i = 0; assets->sprites && i < assets->objects.count; i++) free(assets->sprites[i].pixels);
+    for (int i = 0; assets->sprites && i < assets->objects.count; i++) {
+        free(assets->sprites[i].pixels);
+        free(assets->pictures[i].pixels);
+    }
+    free(assets->pictures);
     free(assets->sprites);
     free(assets->loaded);
     free(assets->objects.names);
@@ -144,6 +151,48 @@ const Sprite* assets_sprite(Assets* assets, int object) {
         log_clear(); /* a missing picture is not an error, some objects have none */
     }
     return assets->sprites[object].pixels ? &assets->sprites[object] : NULL;
+}
+
+/* Top left corner of a part, as in scene_object_area. */
+static POINT part_corner(const Sprite* sprite, const Part* part) {
+    const int bottom = sprite->canvas_width > 64 ? 96 - sprite->canvas_height : 0;
+    return (POINT){(part->columns - part->rows) * 32 - sprite->canvas_width / 2 + sprite->x,
+                   (part->columns + part->rows) * 16 + sprite->y + bottom};
+}
+
+const Sprite* assets_picture(Assets* assets, int object) {
+    Part parts[MAX_PARTS];
+    const int count = composite_parts(object, parts);
+    if (count == 1) return assets_sprite(assets, object);
+    Sprite* picture = &assets->pictures[object];
+    if (picture->pixels) return picture;
+    RECT area = {0, 0, 0, 0};
+    for (int i = 0; i < count; i++) {
+        const Sprite* sprite = assets_sprite(assets, parts[i].object);
+        if (!sprite) return assets_sprite(assets, object);
+        const POINT corner = part_corner(sprite, &parts[i]);
+        const RECT place = {corner.x, corner.y, corner.x + sprite->width, corner.y + sprite->height};
+        UnionRect(&area, &area, &place);
+        /* back to front */
+        for (int k = i; k > 0 && parts[k].columns + parts[k].rows < parts[k - 1].columns + parts[k - 1].rows; k--) {
+            const Part part = parts[k];
+            parts[k] = parts[k - 1];
+            parts[k - 1] = part;
+        }
+    }
+    picture->width = area.right - area.left;
+    picture->height = area.bottom - area.top;
+    picture->pixels = calloc((size_t)picture->width * (size_t)picture->height, sizeof *picture->pixels);
+    for (int i = 0; i < count; i++) {
+        const Sprite* sprite = assets_sprite(assets, parts[i].object);
+        const POINT corner = part_corner(sprite, &parts[i]);
+        for (int y = 0; y < sprite->height; y++) {
+            uint32_t* row = picture->pixels + (corner.y - area.top + y) * picture->width + corner.x - area.left;
+            for (int x = 0; x < sprite->width; x++)
+                if (sprite->pixels[y * sprite->width + x]) row[x] = sprite->pixels[y * sprite->width + x];
+        }
+    }
+    return picture;
 }
 
 bool ground_decode(const Buffer* file, uint32_t* pixels) {

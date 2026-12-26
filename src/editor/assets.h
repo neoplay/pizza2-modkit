@@ -24,6 +24,7 @@ typedef struct {
     ObjectNames objects;
     Sprite* sprites; /* loaded on demand, one per object */
     bool* loaded;
+    Sprite* pictures; /* of whole buildings, made on demand */
 } Assets;
 
 enum { GROUND_WIDTH = 4096, GROUND_HEIGHT = 2048 };
@@ -43,6 +44,9 @@ bool is_sight(int object);
 
 /* NULL if the object has no picture. */
 const Sprite* assets_sprite(Assets* assets, int object);
+
+/* The whole building if it consists of several objects, else like assets_sprite. Only size and pixels are filled in. */
+const Sprite* assets_picture(Assets* assets, int object);
 
 /* Fills GROUND_WIDTH * GROUND_HEIGHT pixels from a ground picture (8-bit TGA). */
 bool ground_decode(const Buffer* file, uint32_t* pixels);

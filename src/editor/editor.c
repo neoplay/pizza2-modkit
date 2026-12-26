@@ -12,6 +12,7 @@
 #include "../messages.h"
 #include "canvas.h"
 #include "check.h"
+#include "composites.h"
 #include "document.h"
 #include "network.h"
 #include "new_level.h"
@@ -1075,6 +1076,21 @@ static bool check_preview(const char* city) {
     return difference >= 0 && difference < 20;
 }
 
+/* Every part of a building has to be found from its main object, and the other way round. */
+static bool check_composites(const Map* map) {
+    int loose = 0;
+    for (int cell = 0; cell < map->columns * map->rows; cell++) {
+        int cells[MAX_PARTS], again[MAX_PARTS];
+        Part parts[MAX_PARTS];
+        const int count = map->tiles[cell].object == NO_OBJECT ? 0 : composite_cells(map, cell, cells);
+        for (int i = 0; i < count; i++)
+            if (composite_cells(map, cells[i], again) != count || again[0] != cells[0]) return false;
+        if (count > 0 && composite_is_part(map->tiles[cells[0]].object)) return false; /* its main object is missing */
+        if (count > 0 && cells[0] == cell) loose += composite_parts(map->tiles[cell].object, parts) - count;
+    }
+    return loose <= 1; /* the prison in Rio lacks a part */
+}
+
 /* Everything the cities are made of has to be on offer. */
 static bool check_offered(const Map* map) {
     for (int cell = 0; cell < map->columns * map->rows; cell++)
@@ -1092,7 +1108,8 @@ static bool check_city(const char* city) {
     if (ok) {
         ok = map_save(&map, &assets.objects, &first) && first.size == file.size;
         /* the rules have to accept the original cities */
-        ok = ok && check_map(&map, problems) == 0 && check_offered(&map) && check_footprints(&map) && check_editing(&map);
+        ok = ok && check_map(&map, problems) == 0 && check_offered(&map) && check_composites(&map) &&
+             check_footprints(&map) && check_editing(&map);
         map_free(&map);
     }
     if (ok && (ok = map_load(&map, &first, &assets.objects))) {

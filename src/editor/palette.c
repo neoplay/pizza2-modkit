@@ -5,6 +5,7 @@
 
 #include "../messages.h"
 #include "canvas.h"
+#include "composites.h"
 
 enum {
     GROUP_FUNCTION,
@@ -95,8 +96,8 @@ void palette_refill(Palette* palette) {
     SendMessageW(palette->list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < palette->assets->objects.count; i++) {
         const char* name = palette->assets->objects.names[i];
-        const bool wanted =
-            assets_placeable(palette->assets, i) && (group == GROUP_ALL || group_of(palette->assets, i) == group);
+        const bool wanted = assets_placeable(palette->assets, i) && !composite_is_part(i) &&
+                            (group == GROUP_ALL || group_of(palette->assets, i) == group);
         if (wanted && matches(name, search)) SendMessageW(palette->list, LB_ADDSTRING, 0, i);
     }
     SendMessageW(palette->list, WM_SETREDRAW, TRUE, 0);
@@ -121,7 +122,7 @@ void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
     FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
     if (item->itemID == (UINT)-1) return;
     const int object = (int)item->itemData, box = palette->item_height - 6;
-    const Sprite* sprite = assets_sprite(palette->assets, object);
+    const Sprite* sprite = assets_picture(palette->assets, object);
     if (sprite) {
         const double scale = min(1.0, min((double)box * 1.4 / sprite->width, (double)box / sprite->height));
         const int width = max(1, (int)(sprite->width * scale)), height = max(1, (int)(sprite->height * scale));

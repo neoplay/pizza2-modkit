@@ -1,5 +1,7 @@
 #include "canvas.h"
 
+#include "composites.h"
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,6 +103,13 @@ static void select_cell(Canvas* canvas, int cell, bool selected) {
     canvas->selected_count += selected ? 1 : -1;
 }
 
+/* Selects or drops the whole building that the object belongs to. */
+static void select_building(Canvas* canvas, int cell, bool selected) {
+    int cells[MAX_PARTS];
+    const int count = composite_cells(&canvas->document->map, cell, cells);
+    for (int i = 0; i < count; i++) select_cell(canvas, cells[i], selected);
+}
+
 static void select_none(Canvas* canvas) {
     memset(canvas->selected, 0, (size_t)cell_count(canvas) * sizeof *canvas->selected);
     canvas->selected_count = 0;
@@ -166,7 +175,7 @@ void canvas_show_cell(Canvas* canvas, int cell) {
         path_select_cell(canvas, cell);
     } else if (map->tiles[cell].object != NO_OBJECT) {
         select_none(canvas);
-        select_cell(canvas, cell, true);
+        select_building(canvas, cell, true);
     }
     canvas_refresh(canvas);
 }
@@ -244,19 +253,86 @@ void canvas_delete_selection(Canvas* canvas) {
     free(changes);
 }
 
-void canvas_rotate(Canvas* canvas) {
-    if (!canvas->document) return;
-    if (canvas_edits_paths(canvas)) path_reverse(canvas);
-    if (canvas->brush != NO_OBJECT) {
-        canvas_set_brush(canvas, assets_rotated(canvas->assets, canvas->brush));
-        return;
+/* Is there room for the building? */
+static bool building_fits(const Map* map, int object, int cell, const Tile* tiles) {
+    Part parts[MAX_PARTS];
+    const int count = composite_parts(object, parts);
+    for (int i = 0; cell >= 0 && i < count; i++) {
+        const int place = composite_cell(map, cell, &parts[i]);
+        if (place < 0 || tiles[place].object != NO_OBJECT) return false;
     }
-    int count;
-    Change* changes = changes_of_selection(canvas, &count);
-    for (int i = 0; i < count; i++)
-        changes[i].after.object = (int16_t)assets_rotated(canvas->assets, changes[i].after.object);
+    return cell >= 0;
+}
+
+static void set_building(const Map* map, int object, int cell, Tile* tiles) {
+    Part parts[MAX_PARTS];
+    const int count = composite_parts(object, parts);
+    for (int i = 0; i < count; i++) tiles[composite_cell(map, cell, &parts[i])].object = (int16_t)parts[i].object;
+}
+
+static Tile* copy_tiles(const Canvas* canvas) {
+    Tile* tiles = malloc((size_t)cell_count(canvas) * sizeof *tiles);
+    memcpy(tiles, canvas->document->map.tiles, (size_t)cell_count(canvas) * sizeof *tiles);
+    return tiles;
+}
+
+/* Makes the map look like `tiles`, as one step. */
+static void apply_tiles(Canvas* canvas, const Tile* tiles) {
+    const Map* map = &canvas->document->map;
+    Change* changes = malloc((size_t)cell_count(canvas) * sizeof *changes);
+    int count = 0;
+    for (int cell = 0; cell < cell_count(canvas); cell++) {
+        if (tiles[cell].object == map->tiles[cell].object && tiles[cell].crossing == map->tiles[cell].crossing) continue;
+        changes[count].cell = cell;
+        changes[count++].after = tiles[cell];
+    }
     apply(canvas, changes, count);
     free(changes);
+}
+
+/* Buildings of several parts turn as a whole around their main object. */
+static void rotate_selection(Canvas* canvas) {
+    const Map* map = &canvas->document->map;
+    Tile* tiles = copy_tiles(canvas);
+    bool* selected = calloc((size_t)cell_count(canvas), sizeof *selected);
+    bool blocked = false;
+    for (int cell = 0; cell < cell_count(canvas); cell++) {
+        int cells[MAX_PARTS];
+        const int object = map->tiles[cell].object;
+        if (!canvas->selected[cell] || object == NO_OBJECT) continue;
+        const int count = composite_cells(map, cell, cells);
+        if (cells[0] != cell) continue; /* done with its main object */
+        int rotated = assets_rotated(canvas->assets, object);
+        for (int i = 0; i < count; i++) tiles[cells[i]].object = NO_OBJECT;
+        if (!building_fits(map, rotated, cell, tiles)) {
+            blocked = true;
+            for (int i = 0; i < count; i++) tiles[cells[i]].object = map->tiles[cells[i]].object;
+            for (int i = 0; i < count; i++) selected[cells[i]] = true;
+            continue;
+        }
+        set_building(map, rotated, cell, tiles);
+        Part parts[MAX_PARTS];
+        const int part_count = composite_parts(rotated, parts);
+        for (int i = 0; i < part_count; i++) selected[composite_cell(map, cell, &parts[i])] = true;
+    }
+    apply_tiles(canvas, tiles);
+    select_none(canvas);
+    for (int cell = 0; cell < cell_count(canvas); cell++)
+        if (selected[cell]) select_cell(canvas, cell, true);
+    notify(canvas, CANVAS_POINTED); /* the number of selected objects */
+    if (blocked) MessageBeep(MB_OK);
+    free(tiles);
+    free(selected);
+}
+
+void canvas_rotate(Canvas* canvas) {
+    if (!canvas->document) return;
+    if (canvas_edits_paths(canvas))
+        path_reverse(canvas);
+    else if (canvas->brush != NO_OBJECT)
+        canvas_set_brush(canvas, assets_rotated(canvas->assets, canvas->brush));
+    else if (canvas->selected_count > 0)
+        rotate_selection(canvas);
 }
 
 /* Cell that lies as far from `cell` as `to` from `from`, or -1 outside the map. */
@@ -312,14 +388,16 @@ static void drop_objects(Canvas* canvas) {
 }
 
 static void place_brush(Canvas* canvas) {
+    const Map* map = &canvas->document->map;
     const int cell = canvas_cell_under_mouse(canvas);
-    if (cell < 0 || canvas->document->map.tiles[cell].object != NO_OBJECT) {
+    if (!building_fits(map, canvas->brush, cell, map->tiles)) {
         MessageBeep(MB_OK);
         return;
     }
-    Change change = {.cell = cell, .after = canvas->document->map.tiles[cell]};
-    change.after.object = (int16_t)canvas->brush;
-    apply(canvas, &change, 1);
+    Tile* tiles = copy_tiles(canvas);
+    set_building(map, canvas->brush, cell, tiles);
+    apply_tiles(canvas, tiles);
+    free(tiles);
 }
 
 /* ---- zebra crossings ---- */
@@ -490,7 +568,13 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
     }
     const int cell = canvas_cell_under_mouse(canvas);
     if (canvas->brush != NO_OBJECT && cell >= 0 && canvas->drag != DRAG_VIEW) {
-        draw_ghost(canvas, dc, canvas->brush, cell, map->tiles[cell].object == NO_OBJECT);
+        Part parts[MAX_PARTS];
+        const int count = composite_parts(canvas->brush, parts);
+        const bool fits = building_fits(map, canvas->brush, cell, map->tiles);
+        for (int depth = -2 * MAX_PARTS; depth <= 2 * MAX_PARTS; depth++) /* back to front */
+            for (int i = 0; i < count; i++)
+                if (parts[i].columns + parts[i].rows == depth && composite_cell(map, cell, &parts[i]) >= 0)
+                    draw_ghost(canvas, dc, parts[i].object, composite_cell(map, cell, &parts[i]), fits);
         draw_cell(canvas, dc, cell);
     }
     if (canvas->tool == TOOL_CROSSINGS && cell >= 0) draw_cell(canvas, dc, cell);
@@ -567,7 +651,7 @@ static void left_button_down(Canvas* canvas, bool add) {
     if (cell < 0) {
         canvas_begin_drag(canvas, DRAG_FRAME);
     } else {
-        select_cell(canvas, cell, add ? !canvas->selected[cell] : true);
+        select_building(canvas, cell, add ? !canvas->selected[cell] : true);
         canvas->drag_cell = cell;
         if (canvas->selected[cell]) canvas_begin_drag(canvas, DRAG_OBJECTS);
     }
@@ -584,7 +668,7 @@ static void select_frame(Canvas* canvas) {
         if (canvas->document->map.tiles[cell].object == NO_OBJECT) continue;
         scene_cell_outline(&canvas->document->map, cell, corners);
         const POINT middle = {corners[0].x, corners[1].y};
-        if (PtInRect(&frame, middle)) select_cell(canvas, cell, true);
+        if (PtInRect(&frame, middle)) select_building(canvas, cell, true);
     }
 }
 
