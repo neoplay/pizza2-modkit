@@ -6,6 +6,7 @@
 
 #define ORIGINAL_WIDTH 800
 #define CRASH_LOG_LIBRARY "modkit_crashlog.dll"
+#define SPEED_LIBRARY "modkit_speed.dll"
 #define ORIGINAL_VIEW_WIDTH 596 /* of the city or restaurant, the rest is covered by the panel on the right */
 #define FRAME_SPRITE "sprites\\BG001.spr"
 #define WIDE_FRAME_PATH L"sprites\\BGW01.spr"
@@ -13,9 +14,18 @@
 /* Width of the 600-pixel-high game picture that matches the monitor's aspect ratio. */
 int picture_width(int screen_width, int screen_height);
 
-/* Patches the executable in memory. `level_sounds`: own levels sound like their base cities. Returns false, without a usable
+/* What to change in the executable. */
+typedef struct {
+    int width; /* of the game picture */
+    bool reverse_drag, crash_log;
+    bool level_sounds; /* own levels sound like their base cities */
+    bool smooth;       /* draws the city up to 60 times a second instead of 12 */
+    bool speed_keys;
+} Patches;
+
+/* Patches the executable in memory. Returns false, without a usable
  * result, for unknown versions. */
-bool patch_executable(Buffer* exe, int width, bool reverse_drag, bool crash_log, bool level_sounds);
+bool patch_executable(Buffer* exe, const Patches* patches);
 
 /* Builds a frame sprite of the given width from the original 800x600 one. */
 bool widen_frame_sprite(const Buffer* sprite, int width, Buffer* out);

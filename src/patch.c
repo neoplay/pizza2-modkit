@@ -395,23 +395,35 @@ static bool reverse_drag_direction(Patcher* p) {
     return true;
 }
 
-/* Lets the program load the crash logger before anything else. The game starts normally if the file is missing. */
-static bool load_crash_logger(Patcher* p) {
+/* Lets the program load a library before anything else. It starts normally if the file is missing. Of several libraries, the
+   one added last comes first. */
+static bool load_library_at_start(Patcher* p, const char* library) {
     enum { ENTRY_POINT = 0x14f6c6, LOAD_LIBRARY = 0x55d0b4 /* import table */ };
     const uint32_t field = IMAGE_BASE + read_u32(at(p, IMAGE_BASE + 0x3c)) + 0x28; /* AddressOfEntryPoint */
-    if (field > CODE_CAVE || read_u32(at(p, field)) != ENTRY_POINT) return false;
+    if (field > CODE_CAVE) return false;
+    const uint32_t entry = read_u32(at(p, field));
+    if (entry != ENTRY_POINT && entry < CODE_CAVE - IMAGE_BASE) return false; /* neither the original nor ours */
     const uint32_t name = p->cave;
     Code c = {{0}, 0};
-    emit(&c, CRASH_LOG_LIBRARY, sizeof CRASH_LOG_LIBRARY);
+    emit(&c, library, (int)strlen(library) + 1);
     append_to_cave(p, &c);
     const uint32_t start = p->cave;
     c = (Code){{0}, 0};
     emit(&c, "\x68", 1), emit_u32(&c, name);             /* push name */
     emit(&c, "\xff\x15", 2), emit_u32(&c, LOAD_LIBRARY); /* call [LoadLibraryA] */
-    emit_branch(&c, start, 0xe9, IMAGE_BASE + ENTRY_POINT);
+    emit_branch(&c, start, 0xe9, IMAGE_BASE + entry);
     append_to_cave(p, &c);
     write_u32(at(p, field), start - IMAGE_BASE);
     return !p->failed;
+}
+
+/* The city is drawn by a timer. Movement follows the time, so everything stays as fast as it was. */
+static void draw_more_often(Patcher* p) {
+    enum { INTERVAL = 0x4218cf, SMOOTH_MS = 16 };
+    if (memcmp(at(p, INTERVAL), "\x6a\x53\x68\xe0\x52\x42\x00", 7) != 0) /* push 83; push 4252e0h */
+        p->failed = true;
+    else
+        at(p, INTERVAL)[1] = SMOOTH_MS;
 }
 
 /* Levels have no sounds of their own, and the game only looks for them in sound.pak. The mod-kit writes the number of the
@@ -452,13 +464,15 @@ static void use_sounds_of_base_city(Patcher* p) {
     replace_code(p, 0x4b1fac, get_position, 5, &c);
 }
 
-bool patch_executable(Buffer* exe, int width, bool reverse_drag, bool crash_log, bool level_sounds) {
+bool patch_executable(Buffer* exe, const Patches* patches) {
     Patcher p = {exe, CODE_CAVE, false};
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
-    if (reverse_drag && !reverse_drag_direction(&p)) return false;
-    if (crash_log && !load_crash_logger(&p)) return false;
-    if (width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(width - ORIGINAL_WIDTH))) return false;
-    if (level_sounds) use_sounds_of_base_city(&p);
+    if (patches->reverse_drag && !reverse_drag_direction(&p)) return false;
+    if (patches->crash_log && !load_library_at_start(&p, CRASH_LOG_LIBRARY)) return false;
+    if (patches->speed_keys && !load_library_at_start(&p, SPEED_LIBRARY)) return false;
+    if (patches->width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(patches->width - ORIGINAL_WIDTH))) return false;
+    if (patches->level_sounds) use_sounds_of_base_city(&p);
+    if (patches->smooth) draw_more_often(&p);
     return !p.failed;
 }
 

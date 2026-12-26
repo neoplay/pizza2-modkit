@@ -64,11 +64,14 @@ test_output() {
         <(dd if="$GAME/pizza2.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null); }
     ! sounds && [ "$(tail -n 1 "$DIR/daten/znb.ini" | tr -d '\r')" = $'BESONDERHEIT\t100' ]
     report $? "levels sound like their base city"
+    modkit --resolution=1920x1080 --without=smooth,speed_keys --install
+    [ ! -e "$DIR/modkit_speed.dll" ] && cmp -s <(dd if="$DIR/pizza2_modkit.exe" bs=1 skip=$((0x218cf)) count=2 2>/dev/null) <(printf 'jS')
+    report $? "without speed and smooth picture the game keeps its pace"
     modkit --resolution=1920x1080 --without=levels --install
     sounds && [ ! -e "$DIR/daten/znb.ini" ]; report $? "without levels the sounds stay as they are"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag,crash_log --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag,crash_log,smooth,speed_keys --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 2 ]; report $? "everything off leaves executable and manifest"
-    modkit --resolution=1920x1080 --install; [ -e "$DIR/modkit_crashlog.dll" ]; report $? "crash logger is installed"
+    modkit --resolution=1920x1080 --install; [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ]; report $? "crash logger and speed keys are installed"
     echo report >"$DIR/modkit-crash.txt"
     modkit --remove; report $? "remove succeeds"
     [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"
@@ -134,4 +137,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 44 ]
+[ "$failed" = 0 ] && [ "$passed" = 45 ]

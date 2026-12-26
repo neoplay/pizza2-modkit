@@ -1,4 +1,7 @@
 /* User interface and command line of the mod-kit. */
+#include <windows.h>
+
+#include <commctrl.h>
 #include <shlobj.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,27 +12,34 @@
 #include "messages.h"
 #include "status.h"
 
-enum {
-    FEATURE_TEXTS,
-    FEATURE_LEVELS,
-    FEATURE_WIDESCREEN,
-    FEATURE_SCALING,
-    FEATURE_REVERSE_DRAG,
-    FEATURE_CRASH_LOG,
-    FEATURE_COUNT
+enum { /* in the order of the Tab key */
+       FEATURE_SCALING,
+       FEATURE_WIDESCREEN,
+       FEATURE_SMOOTH,
+       FEATURE_LEVELS,
+       FEATURE_TEXTS,
+       FEATURE_SPEED_KEYS,
+       FEATURE_REVERSE_DRAG,
+       FEATURE_CRASH_LOG,
+       FEATURE_COUNT
 };
 enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_INSTALL, ID_REMOVE, ID_RESOLUTION, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 520 }; /* without and with a usable game */
+enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 500 }; /* without and with a usable game */
 
+/* Where an option stands: in one of two groups, from top to bottom. */
+enum { GROUP_PICTURE, GROUP_GAME };
 static const struct {
-    const wchar_t *key, *old_key, *label;
+    const wchar_t *key, *old_key, *label, *tip;
+    int group, row;
 } FEATURES[FEATURE_COUNT] = {
-    {L"texts", L"texte", UI_TEXTS},
-    {L"levels", L"level", UI_LEVELS},
-    {L"widescreen", L"breitbild", UI_WIDESCREEN},
-    {L"scaling", L"skalierung", UI_SCALING},
-    {L"reverse_drag", L"reverse_drag", UI_REVERSE_DRAG},
-    {L"crash_log", L"crash_log", UI_CRASH_LOG},
+    [FEATURE_SCALING] = {L"scaling", L"skalierung", UI_SCALING, TIP_SCALING, GROUP_PICTURE, 0},
+    [FEATURE_WIDESCREEN] = {L"widescreen", L"breitbild", UI_WIDESCREEN, TIP_WIDESCREEN, GROUP_PICTURE, 1},
+    [FEATURE_SMOOTH] = {L"smooth", L"smooth", UI_SMOOTH, TIP_SMOOTH, GROUP_PICTURE, 2},
+    [FEATURE_LEVELS] = {L"levels", L"level", UI_LEVELS, TIP_LEVELS, GROUP_GAME, 0},
+    [FEATURE_TEXTS] = {L"texts", L"texte", UI_TEXTS, TIP_TEXTS, GROUP_GAME, 1},
+    [FEATURE_SPEED_KEYS] = {L"speed_keys", L"speed_keys", UI_SPEED_KEYS, TIP_SPEED_KEYS, GROUP_GAME, 2},
+    [FEATURE_REVERSE_DRAG] = {L"reverse_drag", L"reverse_drag", UI_REVERSE_DRAG, TIP_REVERSE_DRAG, GROUP_GAME, 3},
+    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 4},
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
@@ -125,6 +135,8 @@ static bool read_options(Options* options) {
     options->scaling = feature_checked(FEATURE_SCALING);
     options->reverse_drag = feature_checked(FEATURE_REVERSE_DRAG);
     options->crash_log = feature_checked(FEATURE_CRASH_LOG);
+    options->smooth = feature_checked(FEATURE_SMOOTH);
+    options->speed_keys = feature_checked(FEATURE_SPEED_KEYS);
     options->screen_width = options->screen_height = 0;
     return parse_resolution(resolution, &options->screen_width, &options->screen_height);
 }
@@ -285,6 +297,27 @@ static HWND add_game_control(const wchar_t* class_name, const wchar_t* text, DWO
     return game_controls[game_control_count++] = control;
 }
 
+/* Appears when the mouse rests on the control. */
+static void add_tip(HWND control, const wchar_t* text) {
+    enum { SHOWN_MS = 30000 };
+    static HWND tips;
+    if (!tips) {
+        tips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT,
+                               CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, window, NULL, NULL, NULL);
+        SendMessageW(tips, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(tips, TTM_SETMAXTIPWIDTH, 0, scaled(340)); /* breaks lines */
+        SendMessageW(tips, TTM_SETDELAYTIME, TTDT_AUTOPOP, SHOWN_MS);
+    }
+    TTTOOLINFOW info;
+    memset(&info, 0, sizeof info);
+    info.cbSize = TTTOOLINFOW_V1_SIZE; /* also known to old versions of the control */
+    info.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    info.hwnd = window;
+    info.uId = (UINT_PTR)control;
+    info.lpszText = (wchar_t*)text;
+    SendMessageW(tips, TTM_ADDTOOLW, 0, (LPARAM)&info);
+}
+
 static void create_controls(void) {
     wchar_t text[PATH_CAP];
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
@@ -294,28 +327,39 @@ static void create_controls(void) {
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
     status_text = add_control(L"STATIC", L"", SS_NOPREFIX, 16, 74, 528, 20, 0);
 
+    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 162, FIRST_ROW = TOP + 24, ROW = 26 };
+    add_game_control(L"BUTTON", UI_GROUP_PICTURE, BS_GROUPBOX, LEFT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
+    add_game_control(L"BUTTON", UI_GROUP_GAME, BS_GROUPBOX, RIGHT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     for (int i = 0; i < FEATURE_COUNT; i++) {
-        feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX, 16, 108 + i * 26, 520,
-                                          22, ID_FEATURE + i);
+        const int indent = i == FEATURE_WIDESCREEN ? 30 : 12; /* depends on the one above */
+        feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX,
+                                          (FEATURES[i].group == GROUP_PICTURE ? LEFT : RIGHT) + indent,
+                                          FIRST_ROW + FEATURES[i].row * ROW, GROUP_WIDTH - indent - 10, 22, ID_FEATURE + i);
+        add_tip(feature_box[i], FEATURES[i].tip);
         read_setting(FEATURES[i].key, FEATURES[i].old_key, L"1", text, PATH_CAP);
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
     }
     update_dependencies();
 
     read_setting(L"resolution", L"aufloesung", L"auto", text, 40);
-    add_game_control(L"STATIC", UI_RESOLUTION, 0, 16, 274, 260, 20, 0);
-    resolution_edit = add_game_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, 284, 270, 142, 26, ID_RESOLUTION);
-    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 310, 170, 34, ID_INSTALL);
-    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 310, 170, 34, ID_REMOVE);
-    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 358, 528, 2, 0);
-    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 372, 528, 40, ID_PLAY);
+    add_game_control(L"STATIC", UI_RESOLUTION, 0, LEFT + 12, FIRST_ROW + 4 * ROW - 8, 90, 20, 0);
+    resolution_edit = add_game_control(L"EDIT", text, WS_TABSTOP | ES_AUTOHSCROLL, LEFT + 106, FIRST_ROW + 4 * ROW - 12, 136,
+                                       26, ID_RESOLUTION);
+    add_tip(resolution_edit, TIP_RESOLUTION);
+    install_button = add_game_control(L"BUTTON", UI_INSTALL, WS_TABSTOP, 16, 280, 170, 34, ID_INSTALL);
+    add_tip(install_button, TIP_INSTALL);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 196, 280, 170, 34, ID_REMOVE);
+    add_tip(remove_button, TIP_REMOVE);
+    add_game_control(L"STATIC", L"", SS_ETCHEDHORZ, 16, 328, 528, 2, 0);
+    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 342, 528, 40, ID_PLAY);
     log_edit =
-        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 426, 528, 80, 0);
+        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 396, 528, 90, 0);
     update_state();
 }
 
 static int run_window(HINSTANCE instance) {
     CoInitialize(NULL);
+    InitCommonControls();
     HDC screen = GetDC(NULL);
     dpi = GetDeviceCaps(screen, LOGPIXELSX);
     ReleaseDC(NULL, screen);
@@ -349,11 +393,12 @@ static int run_window(HINSTANCE instance) {
 }
 
 /* ---- command line, used by the tests ----
-   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag,crash_log] [--force-widescreen]
+   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,scaling,reverse_drag,crash_log,smooth,speed_keys]
+   [--force-widescreen]
    --install | --remove | --status     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
     enum { NOTHING, INSTALL, REMOVE, STATUS } action = NOTHING;
-    Options options = {true, true, true, true, true, true, 0, 0};
+    Options options = {true, true, true, true, true, true, true, true, 0, 0};
     const wchar_t* resolution = L"auto";
     bool force_widescreen = false, ok = false;
     for (int i = 1; i < count; i++) {
@@ -370,6 +415,8 @@ static int run_command_line(int count, wchar_t** arguments) {
             if (wcsstr(argument, L"scaling")) options.scaling = false;
             if (wcsstr(argument, L"reverse_drag")) options.reverse_drag = false;
             if (wcsstr(argument, L"crash_log")) options.crash_log = false;
+            if (wcsstr(argument, L"smooth")) options.smooth = false;
+            if (wcsstr(argument, L"speed_keys")) options.speed_keys = false;
         } else if (wcscmp(argument, L"--force-widescreen") == 0) {
             force_widescreen = true;
         } else if (wcscmp(argument, L"--install") == 0) {

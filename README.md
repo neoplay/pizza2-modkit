@@ -42,6 +42,11 @@ The tests need Wine with 32-bit support, `xvfb-run` and an unmodified game folde
 make test GAME_DIR="/path/to/Pizza Connection 2"
 ```
 
+## Thanks
+
+The smoother picture and the keys for the speed of the game were inspired by
+[pc2fix](https://github.com/mallgrab/pc2fix) by mallgrab, a fix for the American version *Fast Food Tycoon 2*.
+
 ## Third-party software
 
 [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) by FunkyFr3sh is included under the

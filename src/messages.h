@@ -58,13 +58,42 @@
 #define UI_GAME_DIR L"Spielordner (mit pizza2.exe)"
 #define UI_BROWSE L"Auswählen …"
 #define UI_BROWSE_TITLE L"Ordner mit pizza2.exe auswählen"
-#define UI_TEXTS L"Korrigierte Texte aus UPDATE.PAK"
-#define UI_LEVELS L"Eigene Level aus dem Ordner \"levels\""
-#define UI_WIDESCREEN L"Breitbild: mehr von der Stadt zeigen (braucht die Vergrößerung)"
-#define UI_SCALING L"Bild auf den ganzen Monitor vergrößern (cnc-ddraw)"
-#define UI_REVERSE_DRAG L"Rechte Maustaste zieht die Karte (Richtung umgekehrt)"
-#define UI_CRASH_LOG L"Bei einem Absturz ein Protokoll schreiben (modkit-crash.txt)"
-#define UI_RESOLUTION L"Auflösung (auto oder z. B. 3440x1440)"
+#define UI_GROUP_PICTURE L"Bild"
+#define UI_GROUP_GAME L"Spiel"
+#define UI_SCALING L"Auf den Monitor vergrößern"
+#define UI_WIDESCREEN L"Breitbild"
+#define UI_SMOOTH L"Flüssigere Stadt"
+#define UI_LEVELS L"Eigene Levels"
+#define UI_TEXTS L"Korrigierte Texte"
+#define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
+#define UI_REVERSE_DRAG L"Karte mit Rechtsklick ziehen"
+#define UI_CRASH_LOG L"Absturzprotokoll"
+#define TIP_SCALING                                                                                                \
+    L"Zeigt das Spiel auf dem ganzen Monitor statt in 800x600. Dafür wird cnc-ddraw in den Spielordner kopiert. " \
+    L"Voraussetzung für das Breitbild."
+#define TIP_WIDESCREEN                                                                                            \
+    L"Zeigt auf breiten Monitoren mehr von der Stadt und den Filialen, statt schwarzer Balken an den Seiten. Die " \
+    L"Hauptmenüs bleiben im ursprünglichen Format."
+#define TIP_SMOOTH                                                                                                        \
+    L"Zeichnet die Stadt bis zu 60 Mal pro Sekunde, im Original sind es 12. Autos und Leute bleiben gleich schnell. Der " \
+    L"Rechner hat etwas mehr zu tun."
+#define TIP_LEVELS                                                                                                         \
+    L"Baut die Levels aus dem Ordner \"levels\" ein, zum Beispiel die aus dem Pizza2-Mapeditor. Du findest sie im freien " \
+    L"Spiel hinter den Originalstädten. Musik und Sprache kommen aus der Vorlage."
+#define TIP_TEXTS L"Verwendet die überarbeiteten Hilfetexte aus der UPDATE.PAK des Spiels, die das Original nicht lädt."
+#define TIP_SPEED_KEYS                                                                                               \
+    L"Im Spiel: 1 = normal, 2 = doppelt, 3 = vierfach, 4 = achtfach. Uhr, Leute, Autos und Gegner werden gemeinsam " \
+    L"schneller. Jede Partie beginnt mit normalem Tempo."
+#define TIP_REVERSE_DRAG                                                                                                    \
+    L"Die Karte folgt der Maus, wenn du mit der rechten Taste ziehst. Im Original bewegt sich stattdessen der Ausschnitt, " \
+    L"also genau andersherum."
+#define TIP_CRASH_LOG \
+    L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
+#define TIP_RESOLUTION \
+    L"\"auto\" nimmt die Auflösung deines Monitors. Du kannst auch eine eintragen, zum Beispiel 3440x1440."
+#define TIP_INSTALL L"Bringt die gewählten Optionen und deine Levels ins Spiel. Nach jeder Änderung noch einmal nötig."
+#define TIP_REMOVE L"Entfernt alles, was das Mod-Kit angelegt hat. Spielstände und deine Levels bleiben erhalten."
+#define UI_RESOLUTION L"Auflösung"
 #define UI_PLAY L"Spielen"
 #define UI_INSTALL L"Installieren"
 #define UI_UPDATE L"Aktualisieren"

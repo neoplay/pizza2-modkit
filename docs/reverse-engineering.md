@@ -103,6 +103,24 @@ Derived from the order of the goal titles in `language.ldf`; spot-checked agains
 | 20 | blow up headquarters | 42 | market share: seniors |
 | 21 | 5 good restaurants | 43 | market share: tourists |
 
+## Time
+
+`timeGetTime` drives everything, there are no fixed frames. A thread (`sub_403840`) runs timers from a list at offset 0x2d1c of
+the game (`0x580f08`); `sub_4036b0(function, ms, argument)` adds one.
+
+- The city is drawn by the timer `0x4252e0` every 83 ms (`0x4218cf`), which is 12 pictures per second. Dragging moves the
+  view by the distance of the mouse since the last picture, so drawing more often does not make it faster.
+- The timer `0x421330` runs every 200 ms and handles a fifth of the citizens (`sub_446fd0`).
+- The clock at offset 0x94 of the game has a thread (`sub_41a370`) that waits 3125 ms (offset 0x14) for five minutes.
+- The thread `sub_431c20` handles one of six computer players every 100 ms (`0x431ca2`, `0x431caf`, `0x431cb4`).
+- Movement (`sub_548950`) and animation (`sub_4638b0`) get the time from seven calls, see `src/speed/speed.c`.
+
+The function `sub_474430` passes a key to the text field with the focus (offset 0x230 of the user interface at `0x581e04`),
+then to the shortcuts, and at its end (`0x474477`) to the window. `modkit_speed.dll` looks for its keys there.
+
+Tested at 1, 2, 4 and 8 times the speed with the clock of the game. [pc2fix](https://github.com/mallgrab/pc2fix), for the
+American version of the game, had the idea and showed where to look.
+
 ## Dragging the view
 
 `0x42557b` applies right-button drags: the deltas at `0x580ef8`/`0x580efc` are added to the view position, or

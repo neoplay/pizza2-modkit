@@ -13,6 +13,8 @@ typedef struct {
     bool scaling;
     bool reverse_drag; /* right-button drag moves the map instead of the view */
     bool crash_log;
+    bool smooth;     /* more pictures per second */
+    bool speed_keys; /* keys 1 to 4 change the speed of the game */
     int screen_width;
     int screen_height;
 } Options;

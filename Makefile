@@ -3,12 +3,13 @@ CC      := i686-w64-mingw32-gcc
 WINDRES := i686-w64-mingw32-windres
 CFLAGS  := -std=gnu11 -O2 -Wall -Wextra -finput-charset=UTF-8
 LDFLAGS := -static -mwindows -s
-LDLIBS  := -lole32 -lshell32 -lgdi32 -luuid
+LDLIBS  := -lole32 -lshell32 -lgdi32 -luuid -lcomctl32
 
 BUILD   := build
 EXE     := $(BUILD)/Pizza2-Modkit.exe
 EDITOR  := $(BUILD)/Pizza2-Mapeditor.exe
 CRASHLOG := $(BUILD)/modkit_crashlog.dll
+SPEED   := $(BUILD)/modkit_speed.dll
 PACKAGE := $(BUILD)/Pizza2-Modkit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
@@ -23,7 +24,7 @@ $(EXE): $(OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 $(EDITOR): $(EDITOR_OBJECTS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lcomctl32 -lmsimg32
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lmsimg32
 
 $(BUILD)/editor/%.o: src/editor/%.c $(wildcard src/editor/*.h) $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -42,7 +43,10 @@ $(BUILD)/version: FORCE | $(BUILD)
 $(CRASHLOG): src/crashlog/crashlog.c $(BUILD)/version Makefile
 	$(CC) $(CFLAGS) -DMODKIT_VERSION='"$(VERSION)"' -shared -static -s -Wl,--no-insert-timestamp -o $@ $< $(LDLIBS)
 
-$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) | $(BUILD)
+$(SPEED): src/speed/speed.c Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -shared -static -s -Wl,--no-insert-timestamp -o $@ $<
+
+$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) $(SPEED) | $(BUILD)
 	$(WINDRES) -I src -I $(BUILD) $< $@
 
 $(BUILD):
@@ -58,7 +62,7 @@ test: all
 	tests/run_tests.sh "$(GAME_DIR)"
 
 format:
-	clang-format -i src/*.c src/*.h src/crashlog/*.c src/editor/*.c src/editor/*.h
+	clang-format -i src/*.c src/*.h src/crashlog/*.c src/speed/*.c src/editor/*.c src/editor/*.h
 
 clean:
 	rm -rf $(BUILD)
