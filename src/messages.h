@@ -68,10 +68,11 @@
 #define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
 #define UI_REVERSE_DRAG L"Karte mit Rechtsklick ziehen"
 #define UI_CRASH_LOG L"Absturzprotokoll"
-#define TIP_SCALING                                                                                                \
-    L"Zeigt das Spiel auf dem ganzen Monitor statt in 800x600. Dafür wird cnc-ddraw in den Spielordner kopiert. " \
+#define TIP_SCALING                                                                                                        \
+    L"Zeigt das Spiel auf dem ganzen Monitor statt in 800x600. Ohne diese Option wechselt der Monitor in 800x600, wie im " \
+    L"Original. "                                                                                                          \
     L"Voraussetzung für das Breitbild."
-#define TIP_WIDESCREEN                                                                                            \
+#define TIP_WIDESCREEN                                                                                             \
     L"Zeigt auf breiten Monitoren mehr von der Stadt und den Filialen, statt schwarzer Balken an den Seiten. Die " \
     L"Hauptmenüs bleiben im ursprünglichen Format."
 #define TIP_SMOOTH                                                                                                        \

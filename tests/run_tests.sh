@@ -58,8 +58,9 @@ test_output() {
     after=$(fingerprint); modkit --resolution=5120x1440 --install
     [ "$(fingerprint)" = "$after" ]; report $? "installing twice changes nothing"
     modkit --resolution=1920x1080 --without=scaling --install
-    [ ! -e "$DIR/ddraw.dll" ] && [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
+    [ -e "$DIR/daten/znb.ini" ] && golden exe-1280x1024 pizza2_modkit.exe
     report $? "no widescreen without scaling"
+    [ -e "$DIR/ddraw.dll" ] && grep -q '^windowed=false' "$DIR/ddraw.ini"; report $? "without scaling the screen changes its mode"
     sounds() { cmp -s <(dd if="$DIR/pizza2_modkit.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null) \
         <(dd if="$GAME/pizza2.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null); }
     ! sounds && [ "$(tail -n 1 "$DIR/daten/znb.ini" | tr -d '\r')" = $'BESONDERHEIT\t100' ]
@@ -70,8 +71,9 @@ test_output() {
     modkit --resolution=1920x1080 --without=levels --install
     sounds && [ ! -e "$DIR/daten/znb.ini" ]; report $? "without levels the sounds stay as they are"
     modkit --resolution=1920x1080 --without=texts,levels,widescreen,scaling,reverse_drag,crash_log,smooth,speed_keys --install
-    [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 2 ]; report $? "everything off leaves executable and manifest"
-    modkit --resolution=1920x1080 --install; [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ]; report $? "crash logger and speed keys are installed"
+    [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 4 ]; report $? "everything off leaves executable, manifest and cnc-ddraw"
+    modkit --resolution=1920x1080 --install; grep -q "^windowed=true" "$DIR/ddraw.ini"; report $? "scaling can be turned on again"
+    [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ]; report $? "crash logger and speed keys are installed"
     echo report >"$DIR/modkit-crash.txt"
     modkit --remove; report $? "remove succeeds"
     [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"
@@ -137,4 +139,4 @@ wait
 cat "$WORK"/test_*.log | grep -E '^(ok|FAIL| )'
 passed=$(cat "$WORK"/test_*.log | grep -c '^ok') failed=$(cat "$WORK"/test_*.log | grep -c '^FAIL')
 echo "$passed passed, $failed failed"
-[ "$failed" = 0 ] && [ "$passed" = 45 ]
+[ "$failed" = 0 ] && [ "$passed" = 47 ]

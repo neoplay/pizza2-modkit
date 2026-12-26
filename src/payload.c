@@ -14,8 +14,9 @@
 
 #define MAX_TITLE 14 /* longer names are cut off in the HUD */
 
-static const char SCALER_CONFIG[] =
-    "[ddraw]\r\nwidth=0\r\nheight=0\r\nfullscreen=true\r\nwindowed=true\r\nmaintas=true\r\nadjmouse=true\r\n"
+/* With scaling: a window without borders over the whole screen. Without: the screen changes to the mode of the game. */
+static const char DISPLAY_CONFIG[] =
+    "[ddraw]\r\nwidth=0\r\nheight=0\r\nfullscreen=%s\r\nwindowed=%s\r\nmaintas=true\r\nadjmouse=true\r\n"
     "renderer=auto\r\nshader=\r\nnonexclusive=true\r\nsinglecpu=true\r\nsavesettings=0\r\n";
 
 /* Takes ownership of `content`. A file added twice replaces the earlier one. */
@@ -347,7 +348,8 @@ static bool add_wide_pictures(Payload* payload, const wchar_t* game_dir, Pak* ma
     return ok;
 }
 
-static bool add_scaler(Payload* payload, const wchar_t* kit_dir) {
+/* Always needed: the game asks for 16-bit colours, and crashes at start if Windows refuses that mode. */
+static bool add_display_library(Payload* payload, const wchar_t* kit_dir, bool scaling) {
     wchar_t path[PATH_CAP];
     Buffer library, config;
     format_path(path, PATH_CAP, L"%ls\\cnc-ddraw\\ddraw.dll", kit_dir);
@@ -356,14 +358,15 @@ static bool add_scaler(Payload* payload, const wchar_t* kit_dir) {
         return false;
     }
     add_file(payload, L"ddraw.dll", library);
-    config.size = sizeof SCALER_CONFIG - 1;
+    const char* value = scaling ? "true" : "false";
+    char text[sizeof DISPLAY_CONFIG + 16];
+    config.size = (uint32_t)snprintf(text, sizeof text, DISPLAY_CONFIG, value, value);
     config.data = malloc(config.size);
-    memcpy(config.data, SCALER_CONFIG, config.size);
+    memcpy(config.data, text, config.size);
     add_file(payload, L"ddraw.ini", config);
     return true;
 }
 
-/* The library is a resource of this program, see app.rc. */
 /* The libraries are resources of the mod-kit. */
 static bool add_library(Payload* payload, int resource_id, const char* name) {
     HRSRC resource = FindResourceW(NULL, MAKEINTRESOURCEW(resource_id), (LPCWSTR)RT_RCDATA);
@@ -407,7 +410,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     if (ok && options->texts) ok = add_texts(payload, game_dir);
     if (ok && options->levels) add_levels(payload, game_dir, kit_dir, &main_pak, width);
     pak_close(&main_pak);
-    if (ok && options->scaling) ok = add_scaler(payload, kit_dir);
+    ok = ok && add_display_library(payload, kit_dir, options->scaling);
     if (ok) log_line(MSG_PICTURE, options->screen_width, options->screen_height, width);
     return ok;
 }

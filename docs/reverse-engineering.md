@@ -258,7 +258,9 @@ small things such as fences and lamps often stand partly in others.
 The picture stays 600 pixels high and gets wider: `width = 600 * screen width / screen height`, rounded down
 to a multiple of 8 and limited to 800..1440. cnc-ddraw scales it to the monitor.
 
-- Display mode: `0x56d604` (width), `0x56d608` (height).
+- Display mode: `0x56d604` (width), `0x56d608` (height), always 16-bit colours. `sub_467b30` sets it and creates the
+  surfaces. Its errors are ignored: if Windows refuses the mode, the game crashes at `0x469c04` because there is no primary
+  surface. cnc-ddraw accepts it, which is why the mod-kit always installs it.
 - City viewport: `0x577180`/`0x577184` (current) and `0x577188`/`0x57718c` (default), 596x551.
 - `sub_4737f0(x, y, sprite, callback)` creates sprite windows, `sub_4738d0` picture windows at 0,0. Both are
   redirected to code in the padding after `.text` (`0x55c500`) that shifts the window.
