@@ -177,3 +177,41 @@ void network_dissolve(const Map* map, Network* network, int kind, int node) {
     network_remove(network, marked);
     free(marked);
 }
+
+Network network_with_all_nodes(const Map* map, const Network* lanes) {
+    Network result = network_copy(lanes);
+    const size_t cells = (size_t)map->columns * map->rows;
+    uint8_t* uses = calloc(cells, 1); /* links that pass through a cell or end there, up to 2 */
+    int16_t number = free_number(map, lanes);
+    for (int pass = 0; pass < 2; pass++) { /* count first, then divide links where no other lane is */
+        for (int from = 0; from < lanes->count; from++) {
+            const int start = lanes->nodes[from].cell;
+            uses[start] = 2;
+            for (int k = 0; k < MAX_LINKS; k++) {
+                const int to = lanes->nodes[from].links[k];
+                if (to < 0) continue;
+                const Offset offset = offset_between(map, start, lanes->nodes[to].cell);
+                const int length = max(abs(offset.columns), abs(offset.rows));
+                const int step = sign(offset.columns) + sign(offset.rows) * map->columns;
+                int last = from, slot = k;
+                for (int i = 1; i < length; i++) {
+                    const int cell = start + i * step;
+                    if (pass == 0) uses[cell] = (uint8_t)min(2, uses[cell] + 1);
+                    if (pass == 0 || uses[cell] != 1 || result.count >= MAX_NODES) continue;
+                    result.nodes = realloc(result.nodes, ((size_t)result.count + 2) * sizeof(Node));
+                    Node* node = &result.nodes[result.count];
+                    memset(node, 0, sizeof *node);
+                    for (int n = 0; n < MAX_LINKS; n++) node->links[n] = -1;
+                    node->number = number++;
+                    network_move(map, &result, result.count, cell);
+                    node->links[0] = (int16_t)to;
+                    result.nodes[last].links[slot] = (int16_t)result.count;
+                    last = result.count++;
+                    slot = 0;
+                }
+            }
+        }
+    }
+    free(uses);
+    return result;
+}

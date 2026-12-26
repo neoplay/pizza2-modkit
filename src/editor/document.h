@@ -48,6 +48,9 @@ bool document_changed(const Document* document);
 /* Applies changes as one step. `changes` needs cell and after; no change at all is not recorded. */
 void document_apply(Document* document, Change* changes, int count);
 
+/* Takes away all objects, crossings, footpaths and lanes. This cannot be undone. */
+void document_clear(Document* document);
+
 /* Replaces a network as one step and takes over its memory. */
 void document_apply_network(Document* document, int kind, Network network);
 

@@ -177,12 +177,18 @@ static void update_tool(void) {
 
 /* ---- problems ---- */
 
+static const wchar_t* const NEEDED_NAMES[NEEDED_COUNT] = {ED_NEEDED_HOME, ED_NEEDED_HOTEL, ED_NEEDED_CITY_HALL,
+                                                          ED_NEEDED_PRISON};
+
 static void describe_problem(const Problem* problem, wchar_t* text, size_t capacity) {
     wchar_t name[NAME_SIZE];
     const bool lanes = problem->network == CAR_LANES;
     switch (problem->kind) {
         case PROBLEM_FEW_LANES:
             format_path(text, capacity, ED_PROBLEM_FEW_LANES, problem->value);
+            break;
+        case PROBLEM_MISSING:
+            format_path(text, capacity, ED_PROBLEM_MISSING, NEEDED_NAMES[problem->value]);
             break;
         case PROBLEM_NO_FOOTPATH:
             object_title(&assets, problem->value, name, NAME_SIZE);
@@ -229,7 +235,15 @@ static bool describe_severe_problem(wchar_t* text, size_t capacity) {
 }
 
 static void show_problem(int index) {
-    if (index < 0 || index >= problem_count || problems[index].cell < 0) return;
+    static const wchar_t* const searches[NEEDED_COUNT] = {L"W_", L"H_HOTEL", L"H_STADTVERA", L"H_KNASTA"};
+    if (index < 0 || index >= problem_count) return;
+    if (problems[index].kind == PROBLEM_MISSING) { /* offers what is missing */
+        canvas_set_tool(&canvas, TOOL_OBJECTS);
+        update_tool();
+        SetWindowTextW(palette.search, searches[problems[index].value]);
+        return;
+    }
+    if (problems[index].cell < 0) return;
     const int network = problems[index].network;
     canvas_set_tool(&canvas, network == FOOTPATHS ? TOOL_FOOTPATHS : network == CAR_LANES ? TOOL_LANES : TOOL_OBJECTS);
     update_tool();
@@ -271,6 +285,16 @@ static void list_levels(void) {
 static bool save_level(void) {
     wchar_t text[80];
     if (!canvas.document) return true;
+    if (!check_enough_lanes(&document.map, &document.map.networks[CAR_LANES])) {
+        const Network dense = network_with_all_nodes(&document.map, &document.map.networks[CAR_LANES]);
+        if (dense.count > document.map.networks[CAR_LANES].count) {
+            document_apply_network(&document, CAR_LANES, dense);
+            path_reset(&canvas);
+            canvas_refresh(&canvas);
+        } else {
+            free(dense.nodes);
+        }
+    }
     Buffer preview;
     if (!preview_encode(&scene, &document.map, &assets, &preview)) return false;
     const bool saved = document_save(&document, &assets, kit_dir, &preview);
@@ -329,9 +353,15 @@ static void open_level(const char* id) {
 
 static void new_level(void) {
     char id[4];
-    if (!may_discard() || !new_level_dialog(window, font, dpi, kit_dir, game_dir, id)) return;
+    bool empty = false;
+    if (!may_discard() || !new_level_dialog(window, font, dpi, kit_dir, game_dir, id, &empty)) return;
     open_level(id);
-    save_level(); /* from now on the level has a map of its own */
+    if (empty && canvas.document) {
+        document_clear(&document);
+        ground_fill(&canvas, SURFACE_PAVEMENT);
+    }
+    save_level();              /* from now on the level has a map of its own */
+    if (empty) open_level(id); /* nothing to take back */
     list_levels();
 }
 
@@ -821,6 +851,12 @@ static bool check_editing(Map* map) {
         ok = ok && same_network(&edited.map.networks[kind], &original);
         free(original.nodes);
     }
+    /* an empty map lacks everything that is needed */
+    Map bare = edited.map;
+    bare.tiles = malloc((size_t)bare.columns * bare.rows * sizeof *bare.tiles);
+    for (int cell = 0; cell < bare.columns * bare.rows; cell++) bare.tiles[cell] = (Tile){NO_OBJECT, false};
+    ok = ok && check_map(&bare, problems) == NEEDED_COUNT && problem_is_severe(&problems[NEEDED_COUNT - 1]);
+    free(bare.tiles);
     *map = edited.map; /* the networks may have moved */
     memset(&edited.map, 0, sizeof edited.map);
     document_close(&edited);

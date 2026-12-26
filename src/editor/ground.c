@@ -185,6 +185,8 @@ typedef struct {
     GroundEdit* edit;
     uint8_t* contexts;                      /* SURROUNDINGS surfaces for each source cell */
     int* index;                             /* of source cells, by cell; -1 if it cannot be copied */
+    uint8_t wanted[SURROUNDINGS];           /* those that the mismatches belong to */
+    int *mismatches, least;                 /* of all source cells; often the same for many cells in a row */
     int* picks;                             /* source cell of each painted cell, or -1 */
     Pixel seams[4][BOX_WIDTH * BOX_HEIGHT]; /* outside the diamond, by the neighbour they lie in */
     int seam_counts[4];
@@ -198,6 +200,8 @@ static void prepare(Painter* painter, GroundEdit* edit, const GroundSource* sour
     painter->edit = edit;
     painter->contexts = malloc((size_t)source->cell_count * SURROUNDINGS);
     painter->index = malloc((size_t)(map->columns * map->rows) * sizeof *painter->index);
+    painter->mismatches = malloc((size_t)source->cell_count * sizeof *painter->mismatches);
+    painter->least = -1;
     painter->picks = malloc((size_t)(edit->map->columns * edit->map->rows) * sizeof *painter->picks);
     for (int i = 0; i < map->columns * map->rows; i++) painter->index[i] = -1;
     for (int i = 0; i < edit->map->columns * edit->map->rows; i++) painter->picks[i] = -1;
@@ -222,6 +226,7 @@ static void prepare(Painter* painter, GroundEdit* edit, const GroundSource* sour
 static void finish(Painter* painter) {
     free(painter->contexts);
     free(painter->index);
+    free(painter->mismatches);
     free(painter->picks);
 }
 
@@ -237,11 +242,14 @@ static int context_mismatch(const uint8_t* context, const uint8_t* wanted) {
     return mismatch;
 }
 
-/* Average difference between the picture around a cell and the surroundings of a source cell. */
-static double seam_cost(const Painter* painter, POINT target, int source_cell, const bool sides[4]) {
+/* Average difference between the picture around a cell and the surroundings of a source cell. Gives up early if it is
+   certainly above `limit`. */
+static double seam_cost(const Painter* painter, POINT target, int source_cell, const bool sides[4], double limit) {
     const POINT from = ground_cell_corner(&painter->source->map, source_cell);
-    long sum = 0;
+    long sum = 0, most = 0;
     int count = 0;
+    for (int side = 0; side < 4; side++) most += sides[side] ? painter->seam_counts[side] : 0;
+    most = limit * 3 * (double)most > 1e9 ? 1000000000 : (long)(limit * 3 * (double)most) + 1;
     for (int side = 0; side < 4; side++) {
         if (!sides[side]) continue;
         for (int i = 0; i < painter->seam_counts[side]; i++) {
@@ -254,6 +262,7 @@ static double seam_cost(const Painter* painter, POINT target, int source_cell, c
                    abs((int)(a & 0xff) - (int)(b & 0xff));
             count++;
         }
+        if (sum > most) return 1e9;
     }
     return count ? (double)sum / count / 3 : 0;
 }
@@ -290,12 +299,15 @@ static void paint_cell(Painter* painter, int cell, const bool* pending) {
     wanted[SURROUNDINGS / 2] = painter->edit->surfaces[cell];
     for (int side = 0; side < 4; side++) sides[side] = !pending[cell + SIDES[side][0] + SIDES[side][1] * map->columns];
 
-    int least = NO_MATCH;
-    int* mismatches = malloc((size_t)source->cell_count * sizeof *mismatches);
-    for (int i = 0; i < source->cell_count; i++) {
-        mismatches[i] = context_mismatch(painter->contexts + i * SURROUNDINGS, wanted);
-        least = min(least, mismatches[i]);
+    if (painter->least < 0 || memcmp(wanted, painter->wanted, sizeof wanted) != 0) {
+        memcpy(painter->wanted, wanted, sizeof wanted);
+        painter->least = NO_MATCH;
+        for (int i = 0; i < source->cell_count; i++) {
+            painter->mismatches[i] = context_mismatch(painter->contexts + i * SURROUNDINGS, wanted);
+            painter->least = min(painter->least, painter->mismatches[i]);
+        }
     }
+    const int *mismatches = painter->mismatches, least = painter->least;
     int candidates[MAX_CANDIDATES + 4], count = 0, seen = 0;
     for (int i = 0; least < NO_MATCH && i < source->cell_count; i++) {
         if (mismatches[i] > least + TOLERANCE) continue;
@@ -313,12 +325,13 @@ static void paint_cell(Painter* painter, int cell, const bool* pending) {
     }
     double best_cost = 1e9;
     int best = -1;
-    for (int i = 0; i < count; i++) {
+    for (int i = count - 1; i >= 0; i--) { /* the seamless ones are last, and make the others give up early */
         const int from = source->cells[candidates[i]];
-        const double cost = seam_cost(painter, corner, from, sides) + mismatches[candidates[i]] * MISMATCH_COST / 2.0;
+        const double extra = mismatches[candidates[i]] * MISMATCH_COST / 2.0;
+        if (extra >= best_cost) continue;
+        const double cost = extra + seam_cost(painter, corner, from, sides, best_cost - extra);
         if (cost < best_cost) best = from, best_cost = cost;
     }
-    free(mismatches);
     if (best < 0) return;
     painter->picks[cell] = best;
     copy_cell(painter, corner, best);

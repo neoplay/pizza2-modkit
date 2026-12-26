@@ -1,5 +1,7 @@
 #include "check.h"
 
+#include "network.h"
+
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
@@ -26,8 +28,7 @@ static int sign(int value) { return (value > 0) - (value < 0); }
    one are free. It tries forever, so there have to be enough even if the cars are spread badly. */
 enum { ATTEMPTS = 20, CARS_REQUIRED = 130 };
 
-static void check_car_places(const Map* map, List* list) {
-    const Network* lanes = &map->networks[CAR_LANES];
+static int count_car_places(const Map* map, const Network* lanes) {
     typedef struct {
         int cell, next;
     } Place;
@@ -60,9 +61,20 @@ static void check_car_places(const Map* map, List* list) {
         }
         worst = min(worst, cars);
     }
-    if (worst < CARS_REQUIRED) report(list, PROBLEM_FEW_LANES, CAR_LANES, -1, worst * CARS_WANTED / CARS_REQUIRED);
     free(places);
     free(taken);
+    return worst;
+}
+
+bool check_enough_lanes(const Map* map, const Network* lanes) { return count_car_places(map, lanes) >= CARS_REQUIRED; }
+
+/* The editor adds nodes to long links when it saves, so only the length of the lanes matters. */
+static void check_car_places(const Map* map, List* list) {
+    if (check_enough_lanes(map, &map->networks[CAR_LANES])) return;
+    const Network dense = network_with_all_nodes(map, &map->networks[CAR_LANES]);
+    const int places = count_car_places(map, &dense);
+    if (places < CARS_REQUIRED) report(list, PROBLEM_FEW_LANES, CAR_LANES, -1, places * CARS_WANTED / CARS_REQUIRED);
+    free(dense.nodes);
 }
 
 /* ---- buildings ---- */
@@ -76,6 +88,31 @@ static bool is_building(int object) {
     for (size_t i = 0; i < sizeof BUILDINGS / sizeof *BUILDINGS; i++)
         if (object >= BUILDINGS[i].first && object <= BUILDINGS[i].last) return true;
     return false;
+}
+
+/* When a level starts, people are put into homes, a tourist into a hotel, and others into the city hall and the prison.
+   Without such a building the game crashes. Large buildings consist of several objects, only the first of them counts. */
+static bool is_needed(int object, Needed needed) {
+    switch (needed) {
+        case NEEDED_HOME: /* all homes but W_KLASS_E, which are parts of others */
+            return object >= 2174 && object <= 2317 && !(object >= 2298 && object <= 2301);
+        case NEEDED_HOTEL:
+            return object >= 2373 && object <= 2376;
+        case NEEDED_CITY_HALL: /* H_STADTVERA */
+            return object == 2445 || object == 2448 || object == 2451 || object == 2454;
+        case NEEDED_PRISON: /* H_KNASTA */
+            return object == 2360 || object == 2363 || object == 2366 || object == 2370;
+        default:
+            return false;
+    }
+}
+
+static void check_needed(const Map* map, List* list) {
+    for (int needed = 0; needed < NEEDED_COUNT; needed++) {
+        int count = 0;
+        for (int cell = 0; cell < map->columns * map->rows; cell++) count += is_needed(map->tiles[cell].object, needed);
+        if (count == 0) report(list, PROBLEM_MISSING, NETWORK_COUNT, -1, needed);
+    }
 }
 
 /* The game looks up to 800 pixels far, but not from exactly the same point. The cities need 320 at most. */
@@ -188,6 +225,7 @@ static int by_severity(const void* a, const void* b) {
 int check_map(const Map* map, Problem problems[MAX_PROBLEMS]) {
     List list = {problems, 0};
     check_car_places(map, &list);
+    check_needed(map, &list);
     check_buildings(map, &list);
     check_ways(&map->networks[CAR_LANES], CAR_LANES, &list);
     check_ways(&map->networks[FOOTPATHS], FOOTPATHS, &list);

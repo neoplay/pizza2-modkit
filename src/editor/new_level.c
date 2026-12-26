@@ -8,14 +8,14 @@
 #include "../pak.h"
 #include "document.h"
 
-enum { ID_BASE = 10, ID_NAME };
+enum { ID_BASE = 10, ID_NAME, ID_EMPTY };
 enum { NAME_LENGTH = 14 /* longer names are cut off in the game */ };
 
 static struct {
     const wchar_t *kit_dir, *game_dir;
-    HWND window, base, name;
+    HWND window, base, name, empty;
     char result[4];
-    bool done, created;
+    bool done, created, start_empty;
 } dialog;
 
 void fill_city_box(HWND box, const wchar_t* game_dir) {
@@ -69,6 +69,7 @@ static bool create(void) {
     log_clear();
     if (!document_create(dialog.kit_dir, dialog.game_dir, CITIES[city], id, name)) return complain(log_text, dialog.name);
     strcpy(dialog.result, id);
+    dialog.start_empty = SendMessageW(dialog.empty, BM_GETCHECK, 0, 0) == BST_CHECKED;
     return true;
 }
 
@@ -98,7 +99,8 @@ static HWND add(const wchar_t* class_name, const wchar_t* text, DWORD style, int
     return control;
 }
 
-bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, const wchar_t* game_dir, char id[4]) {
+bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, const wchar_t* game_dir, char id[4],
+                      bool* empty) {
     static bool registered;
     if (!registered) {
         WNDCLASSW info;
@@ -113,7 +115,7 @@ bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, c
     dialog.kit_dir = kit_dir;
     dialog.game_dir = game_dir;
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
-    RECT area = {0, 0, MulDiv(380, dpi, 96), MulDiv(168, dpi, 96)}, parent;
+    RECT area = {0, 0, MulDiv(380, dpi, 96), MulDiv(200, dpi, 96)}, parent;
     AdjustWindowRect(&area, style, FALSE);
     GetWindowRect(owner, &parent);
     const int width = area.right - area.left, height = area.bottom - area.top;
@@ -124,8 +126,9 @@ bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, c
     dialog.base = add(L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 16, 34, 348, 300, ID_BASE, font, dpi);
     add(L"STATIC", ED_NEW_NAME, 0, 16, 66, 340, 18, 0, font, dpi);
     dialog.name = add(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, 16, 86, 348, 24, ID_NAME, font, dpi);
-    add(L"BUTTON", ED_OK, WS_TABSTOP | BS_DEFPUSHBUTTON, 138, 126, 108, 30, IDOK, font, dpi);
-    add(L"BUTTON", ED_CANCEL, WS_TABSTOP, 256, 126, 108, 30, IDCANCEL, font, dpi);
+    dialog.empty = add(L"BUTTON", ED_NEW_EMPTY, WS_TABSTOP | BS_AUTOCHECKBOX, 16, 122, 348, 22, ID_EMPTY, font, dpi);
+    add(L"BUTTON", ED_OK, WS_TABSTOP | BS_DEFPUSHBUTTON, 138, 158, 108, 30, IDOK, font, dpi);
+    add(L"BUTTON", ED_CANCEL, WS_TABSTOP, 256, 158, 108, 30, IDCANCEL, font, dpi);
     SendMessageW(dialog.name, EM_LIMITTEXT, NAME_LENGTH, 0);
     fill_city_box(dialog.base, game_dir);
     EnableWindow(owner, FALSE);
@@ -140,6 +143,9 @@ bool new_level_dialog(HWND owner, HFONT font, int dpi, const wchar_t* kit_dir, c
     EnableWindow(owner, TRUE);
     DestroyWindow(dialog.window);
     SetForegroundWindow(owner);
-    if (dialog.created) strcpy(id, dialog.result);
+    if (dialog.created) {
+        strcpy(id, dialog.result);
+        *empty = dialog.start_empty;
+    }
     return dialog.created;
 }

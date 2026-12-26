@@ -218,6 +218,14 @@ static void swap_other_states(Document* document, Step* step) {
     step->network = current;
 }
 
+void document_clear(Document* document) {
+    Map* map = &document->map;
+    for (int cell = 0; cell < map->columns * map->rows; cell++) map->tiles[cell] = (Tile){NO_OBJECT, false};
+    for (int i = 0; i < NETWORK_COUNT; i++) map->networks[i].count = 0;
+    forget_steps(document, 0);
+    document->history_position = 0;
+}
+
 void document_apply_network(Document* document, int kind, Network network) {
     Step* step = add_step(document);
     step->kind = kind;

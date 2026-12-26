@@ -154,10 +154,14 @@ wrong slopes). From its code and the ten cities, all confirmed with changed maps
   and each network is connected. Dead ends and separate parts do not crash the game.
 - `sub_411aa0` places half as many cars as there are citizens, 100 at most, on random car nodes with exactly one successor, if
   the cell (`sub_54c440`) and the next one in driving direction are free. It repeats until it succeeds, so with too few nodes
-  the game hangs while loading.
+  the game hangs while loading. The cities have a node in nearly every cell of a lane; the editor adds them when it saves.
 - `sub_54a630` looks for a footpath in a straight line from every building, in the direction it faces first and then in the
   others, up to 800 pixels far, and inserts a node there. Without any footpath in reach it never ends. The object numbers
   that count as buildings are in the table at `0x566698` (type, first, last).
+- A level needs a home, a hotel, the city hall and a prison: `sub_448260` puts people there when a level starts (`sub_411aa0`)
+  and crashes if `sub_414530` finds no building of that kind. Tested by removing kinds of buildings from Berlin; with only these
+  four the game runs. Of buildings made of several objects only the one in the table at `0x564fb4` (object, x, y, direction)
+  counts, for example `H_STADTVERA` and `H_KNASTA`.
 - `sub_547ec0` finds ways. It has room for 6000 nodes (from the code, not tested). Its "tempstack exceeded" at 400 nodes is
   harmless; a way of 717 nodes works.
 

@@ -7,7 +7,9 @@
 #include "canvas.h"
 #include "network.h"
 
-enum { NODE_RADIUS = 9, LINK_RADIUS = 6 }; /* how close a click has to be, in window pixels */
+/* How close a click has to be, in window pixels. Less than a cell when the view is small. */
+static double node_radius(const Canvas* canvas) { return max(3.0, min(9.0, canvas->zoom * 15)); }
+static double link_radius(const Canvas* canvas) { return max(2.0, min(6.0, canvas->zoom * 10)); }
 
 static int kind_of(const Canvas* canvas) { return canvas->tool == TOOL_LANES ? CAR_LANES : FOOTPATHS; }
 static Map* map_of(const Canvas* canvas) { return &canvas->document->map; }
@@ -69,7 +71,7 @@ static POINT cell_position(const Canvas* canvas, int cell) {
 static int node_under_mouse(const Canvas* canvas) {
     const Network* network = network_of(canvas);
     int best = -1;
-    double best_distance = NODE_RADIUS;
+    double best_distance = node_radius(canvas);
     for (int i = 0; i < network->count; i++) {
         const POINT at = node_position(canvas, &network->nodes[i]);
         const double distance = hypot(at.x - canvas->mouse.x, at.y - canvas->mouse.y);
@@ -87,7 +89,7 @@ static double distance_to_line(POINT p, POINT a, POINT b) {
 
 static bool link_under_mouse(const Canvas* canvas, int* from, int* to) {
     const Network* network = network_of(canvas);
-    double best = LINK_RADIUS;
+    double best = link_radius(canvas);
     *from = *to = -1;
     for (int i = 0; i < network->count; i++) {
         for (int k = 0; k < MAX_LINKS; k++) {

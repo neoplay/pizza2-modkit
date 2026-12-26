@@ -32,6 +32,9 @@ void network_remove(Network* network, const bool* marked);
 /* Removes one node. If it only divided a straight link, the link stays. */
 void network_dissolve(const Map* map, Network* network, int kind, int node);
 
+/* A copy of the car lanes with nodes in all their cells. Cars start on nodes only, so a few long links hold few cars. */
+Network network_with_all_nodes(const Map* map, const Network* lanes);
+
 void network_move(const Map* map, Network* network, int node, int cell);
 
 #endif
