@@ -304,6 +304,23 @@ static void allow_view_beyond_map(Patcher* p) {
     }
 }
 
+/* sub_429350 checks whether furniture can be placed under the mouse. It expects a tile there, but the wide view of a
+   restaurant reaches past its map, and the game crashed when the mouse was there. eax = cell or null, ebx = map */
+static void allow_mouse_beyond_map(Patcher* p) {
+    static const char original[] = "\x8b\x48\x08\x8b\x73\x1c"; /* mov ecx, [eax+8]; mov esi, [ebx+1ch] */
+    Code c = {{0}, 0};
+    emit(&c, "\x85\xc0", 2); /* test eax, eax */
+    int no_cell = emit_short_jump(&c, JE);
+    emit(&c, original, 6);
+    emit(&c, "\x85\xc9", 2); /* test ecx, ecx */
+    int no_tile = emit_short_jump(&c, JE);
+    emit_branch(&c, p->cave, 0xe9, 0x4293ad);
+    land(&c, no_cell);
+    land(&c, no_tile);
+    emit_branch(&c, p->cave, 0xe9, 0x4293f2); /* returns "not here" */
+    replace_code(p, 0x4293a7, original, 6, &c);
+}
+
 /* Centres maps that are narrower than the view. esi = map; +2ch/+34h are the scroll limits,
    +1016ch/+10168h the margins added to them (the left one is always 41h). */
 static void centre_narrow_maps(Patcher* p) {
@@ -362,6 +379,7 @@ static bool widen_executable(Patcher* p, uint32_t extra) {
     move_status_gadgets(p, extra);
     adjust_recipe_mouse(p, extra);
     allow_view_beyond_map(p);
+    allow_mouse_beyond_map(p);
     centre_narrow_maps(p);
     ignore_added_surroundings(p);
     return !p->failed;

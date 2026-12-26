@@ -94,6 +94,9 @@ columns and rows, `+0x24`/`+0x28` view position, `+0x2c`..`+0x38` scroll limits,
 
 - `sub_544100` finds the cells in the corners of the view with `sub_543d20`. It used to dereference the null tile
   when the view was larger than the map: a small restaurant is about 750 pixels wide, the 21:9 view 1228.
+- `sub_429350` checks whether furniture fits under the mouse and dereferenced the same null tile when the mouse was
+  outside the map, which is easy in the wide view. Patched at `0x4293a7`. The other users of `sub_543d20` look up
+  people and objects, which are always on the map.
 - `sub_543820` computes the scroll limits. The patch at `0x543a21` centres maps narrower than the view.
 - Fully zoomed out, a picture of 1600 pixels or more still crashes in `sub_543d20`; the cause is not understood.
   At 21:9 this zoom level shows black on the right and a city name bar that is too short.
