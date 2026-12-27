@@ -59,7 +59,8 @@ from there, while free play uses the setup screen. The number of opponents also 
 
 These count in both: `MIETEN`, `KAUFPREIS` and `KOMFORT` (factors, 50 is neutral; `sub_412e40`, `sub_413400`, `0x42c9ed`),
 `KLIMA` (`sub_419710`, blends the seasons), `VOLK` (share of each group, `sub_411a90`), `BESUCHER` (`sub_41a160`) and
-`GESCHMACK`. `GEDULT`, `EINKOMMEN` and `QUALITAET` are shown in the city information; no calculation with them was found.
+`GESCHMACK`. `EINKOMMEN` decides which price is fine, see "What guests think of a restaurant". `GEDULT` and `QUALITAET` are
+shown in the city information; no calculation with them was found.
 The same goes for the tolerance values (`RATTE` to `GRAFFITI`), which are not shown either.
 
 The climate only decides how warm restaurants are (`sub_405cc0`): the temperature of the city plus 15, 12 or 8 degrees for
@@ -120,6 +121,91 @@ then to the shortcuts, and at its end (`0x474477`) to the window. `modkit_speed.
 
 Tested at 1, 2, 4 and 8 times the speed with the clock of the game. [pc2fix](https://github.com/mallgrab/pc2fix), for the
 American version of the game, had the idea and showed where to look.
+
+## What guests think of a restaurant
+
+**The choice.** Each citizen has a threshold from 30 to 50 (offset 0x2c, drawn at `0x448338`) and an opinion of each company from
+-100 to 100 (0x5c). A hungry one collects the restaurants whose circle, or whose poster's circle, he is in, drops those rated
+below his threshold (`sub_44bd40`) and goes to the company he likes best. Afterwards `0x44d0ca` changes the opinion by the rating:
+
+| Rating | 96 | 85 | 75 | 65 | 55 | 45 | 35 | 25 | 15 | less |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Opinion | 100, others -10 | +10 | +8 | +5 | +3 | 0 | -3 | -5 | -10 | -20 |
+
+**The rating** (`sub_407f30`) goes from 0 to 100 for each group: the average of staff, furniture and menu, plus the surroundings.
+With advertising for the restaurant that is a fourth part, but not when guests choose. Two character values of the owner
+change each part by 3 % per point.
+
+**Staff** (`sub_406400`, result at 0x17bc of the branch, wishes from `0x564820`). For each of the four averages it gives 25 points,
+plus a fifth of what is above the wish or minus a quarter of what is below it. The rest is taken off: a point for each year away
+from the best age, 3 for each missing person, and 3 for each guard (times level) above what the group puts up with. "People" is
+the average number on duty in the hours the restaurant is open. A manager adds or takes a few points.
+
+| | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
+|---|---|---|---|---|---|---|---|---|
+| Qualification | 65 | 75 | 85 | 70 | 95 | 100 | 90 | 80 |
+| Speed | 80 | 85 | 95 | 90 | 100 | 70 | 65 | 75 |
+| Motivation | 85 | 75 | 80 | 65 | 95 | 100 | 90 | 70 |
+| Health | 70 | 75 | 65 | 85 | 90 | 95 | 80 | 100 |
+| Age | 20 | 23 | 26 | 32 | 29 | 38 | 41 | 35 |
+| Guards | 3 | 1 | 0 | 2 | 8 | 10 | 6 | 4 |
+| People | 6 | 7 | 8 | 5 | 11 | 12 | 9 | 10 |
+
+**Furniture** (`sub_406760`) is (3 * min(style, arrangement + care) + music) / 4, minus 10 for each recent attack (0x187c).
+
+- Style (0x17dc): (9 * fit + 8) / 5. The fit is the average of `EINFACH`, `MODERN`, `RUSTIKAL` and `EDEL` in the file of the city by
+  the share of each style, so 55 are enough for the full value.
+- Care: (quality - wish) / 8, and half of what the condition is below the wish. Quality only counts chairs, tables, extras and
+  decoration.
+- Music (0x181c): the average of the taste in the file (`SCHLAGER` to `RADIO`, 0 without music) and the extras: aquarium, piano,
+  television, computer, arcade machine, billiards, pinball. Yuppies, rich and seniors want one at most (100, 70 for two, 30 for
+  three, 0 for more), the others two or more (100, 70 for one, 30 for none).
+- Arrangement (0x17fc, `0x406930`) is the average of two halves, minus points for long rows of chairs or tables. In the first half
+  each of matching chairs and tables, a single style, an even distribution and the share of decoration loses 3 points for each
+  percent below the wish. The second one is how full the room is (6 points for each percent away from the wish), space around
+  the chairs (all or nothing) and the chairs per table (50 for one too many, nothing for more).
+
+| | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
+|---|---|---|---|---|---|---|---|---|
+| Quality (`0x564a60`) | 0 | 60 | 0 | 40 | 90 | 100 | 80 | 20 |
+| Condition | 30 | 60 | 70 | 40 | 90 | 100 | 80 | 50 |
+| Matching % | 0 | 10 | 20 | 30 | 90 | 80 | 40 | 50 |
+| Single style % | 0 | 40 | 30 | 20 | 80 | 90 | 50 | 60 |
+| Even % | 30 | 50 | 70 | 40 | 90 | 100 | 80 | 60 |
+| Decoration % | 25 | 20 | 35 | 15 | 45 | 50 | 40 | 30 |
+| Full % (`0x564b40`) | 15 | 30 | 50 | 35 | 20 | 25 | 40 | 45 |
+| Space, 0 to 8 | 7 | 5 | 5 | 6 | 8 | 8 | 7 | 6 |
+| Chairs per table | 6 | 8 | 7 | 5 | 3 | 1 | 2 | 4 |
+
+**Menu** (`sub_406060`, 0x177c) is the lower one of the price (0x179c) and the average of recipes and variety.
+
+- Price: 100, minus 10 for each dollar the average is above the right price. That is income * factor + base + (11 - difficulty) / 2
+  (`0x429240`) with income = `EINKOMMEN` / 50.
+- Variety: 100, minus (missing recipes)^4. Three missing leave 19, four nothing.
+- Recipes: average of the recipes for the group. From the code of the American version, not checked here: the taste for the
+  ingredients, a price below the right one (up to 40 points), how the pizza looks and whether the recipe is one of a kind.
+
+| | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
+|---|---|---|---|---|---|---|---|---|
+| Income factor | 3 | 4 | 4 | 3 | 7 | 10 | 3 | 0 |
+| Base | 4 | 5 | 8 | 8 | 10 | 8 | 7 | 12 |
+| Recipes wanted | 4 | 7 | 9 | 5 | 10 | 3 | 6 | 8 |
+
+**Surroundings** (`sub_407b80`) add for each guard or punk inside, and for vermin of three kinds times (count / 5 + 1, at most 4):
+
+| | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
+|---|---|---|---|---|---|---|---|---|
+| Guard | 0 | -3 | -5 | 0 | 4 | 5 | 3 | 2 |
+| Punk | -7 | 0 | -5 | -3 | -17 | -20 | -15 | -11 |
+| Vermin 0x1a | -1 | -2 | -2 | -3 | -6 | -7 | -5 | -4 |
+| Vermin 0x1b | -1 | -3 | -2 | -4 | -7 | -8 | -6 | -5 |
+| Vermin 0x1c | -1 | -1 | -1 | -1 | -2 | -3 | -2 | -2 |
+
+Two more parts are not clear: the circle (size / 60 + 0x14b4 of the branch) times 1 to 5, and visitors of the types 0xf and 0x21.
+
+Compared with a restaurant in the running game: staff for kids (45), arrangement for kids and rich (67, 25), style and music for all,
+price for kids, teens and seniors (68, 88, 98). The rest is from the code, with [openpizza2](https://github.com/zgredex/openpizza2) as a
+guide.
 
 ## Computer opponents
 
