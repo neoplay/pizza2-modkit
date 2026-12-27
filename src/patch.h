@@ -8,6 +8,7 @@
 #define CRASH_LOG_LIBRARY "modkit_crashlog.dll"
 #define SPEED_LIBRARY "modkit_speed.dll"
 #define TRAINING_LIBRARY "modkit_training.dll"
+#define GUESTS_LIBRARY "modkit_guests.dll"
 #define ORIGINAL_VIEW_WIDTH 596 /* of the city or restaurant, the rest is covered by the panel on the right */
 #define FRAME_SPRITE "sprites\\BG001.spr"
 #define WIDE_FRAME_PATH L"sprites\\BGW01.spr"
@@ -23,7 +24,9 @@ typedef struct {
     bool smooth;       /* draws the city up to 60 times a second instead of 12 */
     bool speed_keys;
     bool training;
-    bool windowed; /* the mouse can leave the game */
+    bool guests;
+    bool fixed_ratings; /* corrects two mistakes in how citizens rate restaurants */
+    bool windowed;      /* the mouse can leave the game */
 } Patches;
 
 /* Patches the executable in memory. Returns false, without a usable

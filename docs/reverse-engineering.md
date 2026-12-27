@@ -137,6 +137,7 @@ With advertising for the restaurant that is a fourth part, but not when guests c
 (100 - 3 * Fachkraft) / 100. **That is a mistake of the game**: +3 is stored as 3 (offset 0x44 of the player), so a good
 "Fachkraft" makes everything 9 % worse, although the text on the page for the character promises the opposite. The same formula
 is right for prices of the "Einkäufer". Seen in the game: 42 becomes 37 with +3 and 45 with -3.
+`correct_ratings` in `src/patch.c` corrects this and the mistake with the national taste below.
 
 **After the visit** (`0x44d5d5`) the opinion changes by another rating: the average of staff, furniture, menu and how much this guest
 likes the pizza, plus the surroundings. Who waits too long counts as 20 (-10), and stink bombs and the like as 0 (-20).
@@ -237,6 +238,9 @@ each ingredient that is one of the six favourites of the group (city + 0xfe4, sh
 | Vermin 0x1a | -1 | -2 | -2 | -3 | -6 | -7 | -5 | -4 |
 | Vermin 0x1b | -1 | -3 | -2 | -4 | -7 | -8 | -6 | -5 |
 | Vermin 0x1c | -1 | -1 | -1 | -1 | -2 | -3 | -2 | -2 |
+
+`src/guests/guests.c` shows these ratings in the game. The view is at offset 0x290 of the game (4 is an own restaurant, 0x9c). The
+handler of the main window (`0x43e150`, registered at `0x43f0c0`) gets the key.
 
 The mayor compares the rating by the rich, without the surroundings, with 75, 78, 81, 84 and 87 for the stars, higher or lower
 by (60 - his opinion of the company) / 8.

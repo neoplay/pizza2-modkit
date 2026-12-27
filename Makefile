@@ -11,6 +11,7 @@ EDITOR  := $(BUILD)/Pizza2-Mapeditor.exe
 CRASHLOG := $(BUILD)/modkit_crashlog.dll
 SPEED   := $(BUILD)/modkit_speed.dll
 TRAINING := $(BUILD)/modkit_training.dll
+GUESTS  := $(BUILD)/modkit_guests.dll
 PACKAGE := $(BUILD)/Pizza2-Modkit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
@@ -51,7 +52,10 @@ $(SPEED): src/speed/speed.c Makefile | $(BUILD)
 $(TRAINING): src/training/training.c src/messages.h Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $<
 
-$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) $(SPEED) $(TRAINING) | $(BUILD)
+$(GUESTS): src/guests/guests.c src/messages.h Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $<
+
+$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) $(SPEED) $(TRAINING) $(GUESTS) | $(BUILD)
 	$(WINDRES) -I src -I $(BUILD) $< $@
 
 $(BUILD):
@@ -67,7 +71,7 @@ test: all
 	tests/run_tests.sh "$(GAME_DIR)"
 
 format:
-	clang-format -i src/*.c src/*.h src/crashlog/*.c src/speed/*.c src/training/*.c src/editor/*.c src/editor/*.h
+	clang-format -i src/*.c src/*.h src/crashlog/*.c src/speed/*.c src/training/*.c src/guests/*.c src/editor/*.c src/editor/*.h
 
 clean:
 	rm -rf $(BUILD)

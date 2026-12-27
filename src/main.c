@@ -16,18 +16,20 @@ enum { /* in the order of the Tab key */
        FEATURE_WIDESCREEN,
        FEATURE_WINDOWED,
        FEATURE_SMOOTH,
-       FEATURE_LEVELS,
-       FEATURE_TEXTS,
        FEATURE_SPEED_KEYS,
        FEATURE_TRAINING,
+       FEATURE_GUESTS,
+       FEATURE_LEVELS,
+       FEATURE_TEXTS,
+       FEATURE_FIXED_RATINGS,
        FEATURE_CRASH_LOG,
        FEATURE_COUNT
 };
 enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_REMOVE, ID_EDITOR, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 478 }; /* without and with a usable game */
+enum { WINDOW_WIDTH = 598, SMALL_HEIGHT = 92, FULL_HEIGHT = 356 }; /* without and with a usable game */
 
-/* Where an option stands: in one of two groups, from top to bottom. */
-enum { GROUP_PICTURE, GROUP_GAME };
+/* Where an option stands: in one of the groups, from top to bottom, or at the lower edge of the window. */
+enum { GROUP_PICTURE, GROUP_KEYS, GROUP_CONTENT, GROUP_COUNT, LOWER_EDGE = GROUP_COUNT };
 static const struct {
     const wchar_t *key, *old_key, *label, *tip;
     int group, row;
@@ -35,11 +37,13 @@ static const struct {
     [FEATURE_WIDESCREEN] = {L"widescreen", L"breitbild", UI_WIDESCREEN, TIP_WIDESCREEN, GROUP_PICTURE, 0},
     [FEATURE_WINDOWED] = {L"windowed", L"windowed", UI_WINDOWED, TIP_WINDOWED, GROUP_PICTURE, 1},
     [FEATURE_SMOOTH] = {L"smooth", L"smooth", UI_SMOOTH, TIP_SMOOTH, GROUP_PICTURE, 2},
-    [FEATURE_LEVELS] = {L"levels", L"level", UI_LEVELS, TIP_LEVELS, GROUP_GAME, 0},
-    [FEATURE_TEXTS] = {L"texts", L"texte", UI_TEXTS, TIP_TEXTS, GROUP_GAME, 1},
-    [FEATURE_SPEED_KEYS] = {L"speed_keys", L"speed_keys", UI_SPEED_KEYS, TIP_SPEED_KEYS, GROUP_GAME, 2},
-    [FEATURE_TRAINING] = {L"training", L"training", UI_TRAINING, TIP_TRAINING, GROUP_GAME, 3},
-    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 4},
+    [FEATURE_LEVELS] = {L"levels", L"level", UI_LEVELS, TIP_LEVELS, GROUP_CONTENT, 0},
+    [FEATURE_TEXTS] = {L"texts", L"texte", UI_TEXTS, TIP_TEXTS, GROUP_CONTENT, 1},
+    [FEATURE_SPEED_KEYS] = {L"speed_keys", L"speed_keys", UI_SPEED_KEYS, TIP_SPEED_KEYS, GROUP_KEYS, 0},
+    [FEATURE_TRAINING] = {L"training", L"training", UI_TRAINING, TIP_TRAINING, GROUP_KEYS, 1},
+    [FEATURE_GUESTS] = {L"guests", L"guests", UI_GUESTS, TIP_GUESTS, GROUP_KEYS, 2},
+    [FEATURE_FIXED_RATINGS] = {L"fixed_ratings", L"fixed_ratings", UI_FIXED_RATINGS, TIP_FIXED_RATINGS, GROUP_CONTENT, 2},
+    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, LOWER_EDGE, 0},
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
@@ -48,7 +52,7 @@ static HWND play_button, editor_button, remove_button;
 static HWND game_controls[24]; /* only shown with a usable game */
 static int game_control_count;
 static GameStatus status;
-static HFONT font;
+static HFONT font, bold_font;
 static int dpi = 96;
 
 static int scaled(int value) { return MulDiv(value, dpi, 96); }
@@ -119,6 +123,8 @@ static void read_options(Options* options) {
     options->smooth = feature_checked(FEATURE_SMOOTH);
     options->speed_keys = feature_checked(FEATURE_SPEED_KEYS);
     options->training = feature_checked(FEATURE_TRAINING);
+    options->guests = feature_checked(FEATURE_GUESTS);
+    options->fixed_ratings = feature_checked(FEATURE_FIXED_RATINGS);
     options->screen_width = GetSystemMetrics(SM_CXSCREEN);
     options->screen_height = GetSystemMetrics(SM_CYSCREEN);
 }
@@ -317,30 +323,41 @@ static void create_controls(void) {
     wchar_t text[PATH_CAP];
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
     if (!contains_game(game_dir)) find_game(kit_dir, game_dir);
-    add_control(L"STATIC", UI_GAME_DIR, 0, 16, 14, 400, 20, 0);
-    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, 16, 36, 410, 26, ID_GAME_DIR);
-    add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
-    status_text = add_control(L"STATIC", L"", SS_NOPREFIX, 16, 74, 528, 20, 0);
+    enum { LEFT = 16, INNER_WIDTH = WINDOW_WIDTH - 2 * LEFT, GAP = 10, BUTTON_WIDTH = 110 };
+    add_control(L"STATIC", UI_GAME_DIR, 0, LEFT, 12, 400, 16, 0);
+    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, LEFT, 30, INNER_WIDTH - BUTTON_WIDTH - 8, 24,
+                                ID_GAME_DIR);
+    add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, LEFT + INNER_WIDTH - BUTTON_WIDTH, 30, BUTTON_WIDTH, 24, ID_BROWSE);
+    status_text = add_control(L"STATIC", L"", SS_NOPREFIX, LEFT, 64, INNER_WIDTH, 16, 0);
 
-    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 162, FIRST_ROW = TOP + 24, ROW = 26 };
-    add_game_control(L"BUTTON", UI_GROUP_PICTURE, BS_GROUPBOX, LEFT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
-    add_game_control(L"BUTTON", UI_GROUP_GAME, BS_GROUPBOX, RIGHT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
+    static const wchar_t* const group_names[GROUP_COUNT] = {UI_GROUP_PICTURE, UI_GROUP_KEYS, UI_GROUP_CONTENT};
+    enum { TOP = 90, ROW = 23, ROWS = 3, FIRST_ROW = TOP + 20, GROUP_HEIGHT = 20 + ROWS * ROW + 6 };
+    enum { GROUP_WIDTH = (INNER_WIDTH - (GROUP_COUNT - 1) * GAP) / GROUP_COUNT, GROUP_STEP = GROUP_WIDTH + GAP };
+    enum { BUTTONS = TOP + GROUP_HEIGHT + 12, LOG = BUTTONS + 36 + 12, LOWEST = LOG + 60 + 12, EDITOR_WIDTH = GROUP_WIDTH };
+    for (int i = 0; i < GROUP_COUNT; i++)
+        add_game_control(L"BUTTON", group_names[i], BS_GROUPBOX, LEFT + i * GROUP_STEP, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     for (int i = 0; i < FEATURE_COUNT; i++) {
-        feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX,
-                                          (FEATURES[i].group == GROUP_PICTURE ? LEFT : RIGHT) + 12,
-                                          FIRST_ROW + FEATURES[i].row * ROW, GROUP_WIDTH - 22, 22, ID_FEATURE + i);
+        const bool lower_edge = FEATURES[i].group == LOWER_EDGE;
+        const int x = lower_edge ? LEFT : LEFT + FEATURES[i].group * GROUP_STEP + 10;
+        const int y = lower_edge ? LOWEST + 2 : FIRST_ROW + FEATURES[i].row * ROW;
+        feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX, x, y, GROUP_WIDTH - 14,
+                                          20, ID_FEATURE + i);
         add_tip(feature_box[i], FEATURES[i].tip);
         read_setting(FEATURES[i].key, FEATURES[i].old_key, i == FEATURE_WINDOWED ? L"0" : L"1", text, PATH_CAP);
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
     }
 
-    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 280, 350, 40, ID_PLAY);
+    play_button =
+        add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, LEFT, BUTTONS, INNER_WIDTH - EDITOR_WIDTH - GAP, 36, ID_PLAY);
+    SendMessageW(play_button, WM_SETFONT, (WPARAM)bold_font, TRUE);
     add_tip(play_button, TIP_PLAY);
-    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 280, 168, 40, ID_EDITOR);
+    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, LEFT + INNER_WIDTH - EDITOR_WIDTH, BUTTONS,
+                                     EDITOR_WIDTH, 36, ID_EDITOR);
     add_tip(editor_button, TIP_EDITOR);
-    log_edit =
-        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 334, 528, 90, 0);
-    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 424, 436, 120, 26, ID_REMOVE);
+    log_edit = add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, LEFT, LOG,
+                                INNER_WIDTH, 60, 0);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, LEFT + INNER_WIDTH - BUTTON_WIDTH, LOWEST,
+                                     BUTTON_WIDTH, 24, ID_REMOVE);
     add_tip(remove_button, TIP_REMOVE);
     update_state();
 }
@@ -351,7 +368,9 @@ static int run_window(HINSTANCE instance) {
     HDC screen = GetDC(NULL);
     dpi = GetDeviceCaps(screen, LOGPIXELSX);
     ReleaseDC(NULL, screen);
-    font = CreateFontW(-scaled(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    font = CreateFontW(-scaled(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    bold_font =
+        CreateFontW(-scaled(14), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
     WNDCLASSW class_info;
     memset(&class_info, 0, sizeof class_info);
@@ -381,12 +400,23 @@ static int run_window(HINSTANCE instance) {
 }
 
 /* ---- command line, used by the tests ----
-   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,crash_log,smooth,speed_keys,training] [--windowed]
+   --game=DIR [--resolution=WxH]
+   [--without=texts,levels,widescreen,crash_log,smooth,speed_keys,training,guests,fixed_ratings] [--windowed]
    --install | --remove | --status     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
     enum { NOTHING, INSTALL, REMOVE, STATUS } action = NOTHING;
-    Options options = {
-        true, true, true, false, true, true, true, true, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    Options options = {true,
+                       true,
+                       true,
+                       false,
+                       true,
+                       true,
+                       true,
+                       true,
+                       true,
+                       true,
+                       GetSystemMetrics(SM_CXSCREEN),
+                       GetSystemMetrics(SM_CYSCREEN)};
     const wchar_t* resolution = NULL;
     bool ok = false;
     for (int i = 1; i < count; i++) {
@@ -404,6 +434,8 @@ static int run_command_line(int count, wchar_t** arguments) {
             if (wcsstr(argument, L"smooth")) options.smooth = false;
             if (wcsstr(argument, L"speed_keys")) options.speed_keys = false;
             if (wcsstr(argument, L"training")) options.training = false;
+            if (wcsstr(argument, L"guests")) options.guests = false;
+            if (wcsstr(argument, L"fixed_ratings")) options.fixed_ratings = false;
         } else if (wcscmp(argument, L"--windowed") == 0) {
             options.windowed = true;
         } else if (wcscmp(argument, L"--install") == 0) {

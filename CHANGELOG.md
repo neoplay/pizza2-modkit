@@ -4,6 +4,10 @@
 
 - **Game:** train the whole staff of a restaurant at once. On its staff page, K sends everybody to a cure, T trains the speed
   and F the profession, after a question with the price. Like the buttons, it needs headquarters of level 2.
+- **Game:** see the ratings by the guests. In an own restaurant, G shows the rating of each group and what costs the most points.
+- **Game:** two mistakes of the game are corrected. A good "Fachkraft" now improves the ratings instead of making them worse, and
+  the national taste counts for the ingredients that the city information shows.
+- **Mod-kit:** a smaller, clearer window with three groups of options
 - **Map editor:** the key P picks up the object under the mouse to place more of it
 - **Map editor:** moving the map is much smoother, above all in a large window
 - **Map editor:** the national taste for cheese, meat, fish and fruit had the wrong names

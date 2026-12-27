@@ -61,14 +61,17 @@
 #define UI_BROWSE L"Auswählen …"
 #define UI_BROWSE_TITLE L"Ordner mit pizza2.exe auswählen"
 #define UI_GROUP_PICTURE L"Bild"
-#define UI_GROUP_GAME L"Spiel"
+#define UI_GROUP_KEYS L"Tasten im Spiel"
+#define UI_GROUP_CONTENT L"Inhalt und Korrekturen"
 #define UI_WIDESCREEN L"Breitbild"
 #define UI_WINDOWED L"Im Fenster spielen"
 #define UI_SMOOTH L"Flüssigere Stadt"
 #define UI_LEVELS L"Eigene Levels"
 #define UI_TEXTS L"Korrigierte Texte"
-#define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
-#define UI_TRAINING L"Ganze Filiale ausbilden"
+#define UI_SPEED_KEYS L"Spieltempo (1 bis 4)"
+#define UI_TRAINING L"Filiale ausbilden (K, T, F)"
+#define UI_GUESTS L"Gästebewertung (G)"
+#define UI_FIXED_RATINGS L"Korrigierte Bewertung"
 #define UI_CRASH_LOG L"Absturzprotokoll"
 #define TIP_WIDESCREEN                                                                                                       \
     L"Zeigt links und rechts mehr von der Stadt und den Filialen, passend zur Form deines Monitors. Das gilt auch im "       \
@@ -94,6 +97,14 @@
     L"Im Personalfenster einer Filiale: K = Kur, T = Tempo, F = Fachausbildung für alle, die es brauchen. Vorher fragt " \
     L"das "                                                                                                               \
     L"Spiel nach und nennt den Preis. Wie bei den Knöpfen brauchst du ein Hauptquartier Level 2."
+#define TIP_GUESTS                                                                                                    \
+    L"In einer eigenen Filiale: G zeigt für jede Zielgruppe die Bewertung von 0 bis 100 und was die meisten Punkte " \
+    L"kostet. "                                                                                                       \
+    L"Extras sind Aquarium, Klavier, Fernseher, Flipper und Ähnliches."
+#define TIP_FIXED_RATINGS                                                                                                 \
+    L"Behebt zwei Fehler des Spiels: Eine gute Fachkraft verbessert jetzt die Bewertungen, statt sie zu verschlechtern. " \
+    L"Und "                                                                                                               \
+    L"der Landesgeschmack zählt für die Zutaten, die die Stadtinformation anzeigt."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
 #define TIP_REMOVE                                                                                                     \
@@ -705,5 +716,50 @@
 #define TRAINING_HEADQUARTERS "Sie brauchen ein Hauptquartier Level 2, um Personal auszubilden!"
 #define TRAINING_NO_STAFF "Diese Filiale hat noch kein Personal."
 #define TRAINING_NO_MONEY "Sie haben nicht mehr so viel Geld!"
+
+/* The page with the ratings by the guests. Each group has two lines, and there is no room
+   for more. A line holds about 20 letters. */
+#define GUESTS_TITLE "Gästebewertung"
+#define GUESTS_KIDS "KIDS"
+#define GUESTS_TEENS "TEENS"
+#define GUESTS_STUDENTS "STUDIES"
+#define GUESTS_WORKERS "PROLLS"
+#define GUESTS_YUPPIES "YUPPIES"
+#define GUESTS_RICH "BONZEN"
+#define GUESTS_SENIORS "GRUFTIES"
+#define GUESTS_TOURISTS "TOURISTEN"
+#define GUESTS_CONTENT "zufrieden"
+#define GUESTS_NO_STAFF "kein Personal"
+#define GUESTS_SKILL "Können: %d statt %d"
+#define GUESTS_SPEED "Tempo: %d statt %d"
+#define GUESTS_MOTIVATION "Motivation nur %d"
+#define GUESTS_HEALTH "Gesundheit nur %d"
+#define GUESTS_AGE "Alter: %d statt %d"
+#define GUESTS_PEOPLE "Personal: %d statt %d"
+#define GUESTS_GUARDS "zu viele Wachen"
+#define GUESTS_ATTACKS "Anschläge"
+#define GUESTS_STYLE "Stil: lieber %s"
+#define GUESTS_PLAIN "einfach"
+#define GUESTS_MODERN "modern"
+#define GUESTS_RUSTIC "rustikal"
+#define GUESTS_NOBLE "edel"
+#define GUESTS_MATCHING "Möbel passen nicht"
+#define GUESTS_ONE_STYLE "Stile gemischt"
+#define GUESTS_WORN "Möbel abgenutzt"
+#define GUESTS_EVEN "Möbel ungleichmäßig"
+#define GUESTS_DECORATION "zu wenig Deko"
+#define GUESTS_EMPTY "Raum zu leer"
+#define GUESTS_FULL "Raum zu voll"
+#define GUESTS_SPACE "zu eng an den Tischen"
+#define GUESTS_CHAIRS "Stühle pro Tisch: bis %d"
+#define GUESTS_NO_MUSIC "keine Musik"
+#define GUESTS_MUSIC "falsche Musik"
+#define GUESTS_MORE_EXTRAS "zu wenig Extras"
+#define GUESTS_FEWER_EXTRAS "zu viele Extras"
+#define GUESTS_PRICE "Preis: %d $ zu hoch"
+#define GUESTS_RECIPES "Rezepte: %d statt %d"
+#define GUESTS_TASTE "Rezepte unpassend"
+#define GUESTS_PUNKS "Punks"
+#define GUESTS_VERMIN "Ungeziefer"
 
 #endif

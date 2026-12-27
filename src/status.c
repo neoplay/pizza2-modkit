@@ -12,7 +12,7 @@ static bool can_be_patched(const wchar_t* game_dir) {
     Buffer exe;
     format_path(path, PATH_CAP, L"%ls\\pizza2.exe", game_dir);
     if (!read_file(path, &exe)) return false;
-    const Patches everything = {ORIGINAL_WIDTH + 8, true, true, true, true, true, true};
+    const Patches everything = {ORIGINAL_WIDTH + 8, true, true, true, true, true, true, true, true};
     const bool ok = patch_executable(&exe, &everything);
     buffer_free(&exe);
     return ok;
@@ -54,9 +54,9 @@ static uint64_t hash_files(const wchar_t* pattern) {
 }
 
 uint64_t setup_fingerprint(const wchar_t* kit_dir, const Options* options) {
-    const int choices[] = {options->texts,        options->levels,       options->widescreen, options->windowed,
-                           options->crash_log,    options->smooth,       options->speed_keys, options->training,
-                           options->screen_width, options->screen_height};
+    const int choices[] = {options->texts,     options->levels,        options->widescreen,   options->windowed,
+                           options->crash_log, options->smooth,        options->speed_keys,   options->training,
+                           options->guests,    options->fixed_ratings, options->screen_width, options->screen_height};
     wchar_t path[PATH_CAP];
     uint64_t hash = mix(0, choices, sizeof choices);
     GetModuleFileNameW(NULL, path, PATH_CAP);

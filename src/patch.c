@@ -476,15 +476,38 @@ static void use_sounds_of_base_city(Patcher* p) {
     replace_code(p, 0x4b1fac, get_position, 5, &c);
 }
 
+/* Replaces a single byte of an instruction that has to look as expected. */
+static void change_byte(Patcher* p, uint32_t address, const char* expected, int size, int position, uint8_t value) {
+    if (memcmp(at(p, address), expected, (size_t)size) != 0)
+        p->failed = true;
+    else
+        at(p, address)[position] = value;
+}
+
+/* Two mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
+static void correct_ratings(Patcher* p) {
+    enum { ADD = 0x03 /* instead of sub */, NATIONAL_TASTE = 0xc8 };
+    /* Staff, furniture, menu and advertising times (100 - 3 * Fachkraft) / 100: the better, the worse. */
+    static const uint32_t subtractions[] = {0x4063d4, 0x4068a9, 0x405f17};
+    for (size_t i = 0; i < sizeof subtractions / sizeof *subtractions; i++)
+        change_byte(p, subtractions[i], "\x2b\xca\x0f\xaf", 4, 0, ADD); /* sub ecx, edx; imul ecx, */
+    change_byte(p, 0x40602a, "\x2b\xc8\xb8\x1f\x85", 5, 0, ADD);        /* sub ecx, eax; mov eax, */
+    /* The six values of GESCHMACK begin with that of the first kind of ingredients, which has the number 1.
+       mov eax, [ecx+eax*4+0c8h] */
+    change_byte(p, 0x41820e, "\x8b\x84\x81\xc8\x00\x00\x00", 7, 3, NATIONAL_TASTE - 4);
+}
+
 bool patch_executable(Buffer* exe, const Patches* patches) {
     Patcher p = {exe, CODE_CAVE, false};
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
     if (patches->crash_log && !load_library_at_start(&p, CRASH_LOG_LIBRARY)) return false;
     if (patches->speed_keys && !load_library_at_start(&p, SPEED_LIBRARY)) return false;
     if (patches->training && !load_library_at_start(&p, TRAINING_LIBRARY)) return false;
+    if (patches->guests && !load_library_at_start(&p, GUESTS_LIBRARY)) return false;
     if (patches->width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(patches->width - ORIGINAL_WIDTH))) return false;
     if (patches->level_sounds) use_sounds_of_base_city(&p);
     if (patches->smooth) draw_more_often(&p);
+    if (patches->fixed_ratings) correct_ratings(&p);
     if (patches->windowed) notice_release_outside(&p);
     return !p.failed;
 }

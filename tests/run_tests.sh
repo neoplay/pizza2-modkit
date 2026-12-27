@@ -71,17 +71,17 @@ test_output() {
         <(dd if="$GAME/pizza2.exe" bs=1 skip=$((0x8b6bb)) count=6 2>/dev/null); }
     ! sounds && [ "$(tail -n 1 "$DIR/daten/znb.ini" | tr -d '\r')" = $'BESONDERHEIT\t100' ]
     report $? "levels sound like their base city"
-    modkit --resolution=1920x1080 --without=smooth,speed_keys,training --install
-    [ ! -e "$DIR/modkit_speed.dll" ] && [ ! -e "$DIR/modkit_training.dll" ] && cmp -s <(dd if="$DIR/pizza2_modkit.exe" bs=1 skip=$((0x218cf)) count=2 2>/dev/null) <(printf 'jS')
+    modkit --resolution=1920x1080 --without=smooth,speed_keys,training,guests,fixed_ratings --install
+    [ ! -e "$DIR/modkit_speed.dll" ] && [ ! -e "$DIR/modkit_training.dll" ] && [ ! -e "$DIR/modkit_guests.dll" ] && cmp -s <(dd if="$DIR/pizza2_modkit.exe" bs=1 skip=$((0x218cf)) count=2 2>/dev/null) <(printf 'jS')
     report $? "without its options the game keeps its pace and staff page"
     modkit --resolution=1920x1080 --without=levels --install
     sounds && [ ! -e "$DIR/daten/znb.ini" ]; report $? "without levels the sounds stay as they are"
-    modkit --resolution=1920x1080 --without=texts,levels,widescreen,crash_log,smooth,speed_keys,training --install
+    modkit --resolution=1920x1080 --without=texts,levels,widescreen,crash_log,smooth,speed_keys,training,guests,fixed_ratings --install
     [ "$(diff -rq "$GAME" "$DIR" | grep -c "Only in $DIR")" = 4 ]; report $? "everything off leaves executable, manifest and cnc-ddraw"
     modkit --resolution=1920x1080 --install; setting fullscreen=true && setting width=0; report $? "the whole screen is used again"
     echo posX=5 >>"$DIR/ddraw.ini"
-    [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ] && [ -e "$DIR/modkit_training.dll" ]
-    report $? "crash logger, speed keys and training are installed"
+    [ -e "$DIR/modkit_crashlog.dll" ] && [ -e "$DIR/modkit_speed.dll" ] && [ -e "$DIR/modkit_training.dll" ] && [ -e "$DIR/modkit_guests.dll" ]
+    report $? "crash logger and the libraries for the keys are installed"
     echo report >"$DIR/modkit-crash.txt"
     modkit --remove; report $? "remove succeeds"
     [ "$(fingerprint)" = "$before" ]; report $? "game folder is identical after removal"
