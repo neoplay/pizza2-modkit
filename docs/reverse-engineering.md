@@ -127,6 +127,18 @@ American version of the game, had the idea and showed where to look.
 subtracted if `0x581230` is set. That flag belongs to the in-game option "Scrollrichtung umkehren" and is not
 saved.
 
+## Hidden keys
+
+The handler at `0x43e150` gets all keys as characters (event 14). Typing Ctrl+S, T, O, L, P one after another in a game sets
+`0x581dd8`, which turns on a mode for developers. The credits name Carsten Stolpmann as a programmer. Seen in the unmodified
+game unless noted:
+
+- Always: Ctrl+P saves `pizza_shot<n>.tga`, Ctrl+F looks for a person by name, Ctrl+B jumps to the city hall, stadium or
+  prison, Ctrl+Q opens the page for saving (or saves again, from the code).
+- Only in that mode: Ctrl+K opens "KI Status" with the money of each company and its AI, M starts the next mission, F9 sets the
+  clock to 100 ms instead of 3125. From the code, not seen: G answers a mission, Enter (`0x430b60`) checks the goals, F7
+  switches the sound, Pause.
+
 ## Crash reports
 
 `src/crashlog` is a library the patched executable loads from its new entry point. It appends a report to
@@ -298,3 +310,15 @@ Placing ingredients uses screen coordinates in the main window's message handler
 33-byte header, run-length data, palette. Header: data size (u32 at 0), width and height (u16 at 7 and 9,
 repeated at 19 and 21), data size again (u32 at 25), run key (byte 29). In the data, the key byte is followed
 by the number of transparent pixels; every other byte is one pixel. Runs do not cross rows.
+
+### Animations (`.ani`)
+
+u32 number of sequences and of frames, frames again, u16 version (1 or 2), `ca42`. A 28-byte sprite header follows; the run key is
+byte 44 of the file. After 152 bytes for each sequence and a u32 with the size of the rest come arrays with one value for each
+frame: width, height, x, y (u16) and data size (u32, u16 in version 1). Then the frames, encoded like sprites, and the palette.
+
+## Unused content
+
+Not named by the program or any data file: `intro_hand_s.bik`, `mus_trouble.wav`, `sfx_action_smells_*.wav`,
+`startscreen00.tga`. Objects that no city uses: empty restaurants and storehouses of the sizes B and C, `STATUELOEWE`, `ZEUS`,
+`MADONNA`, `W_KLASS_E` (unfinished).
