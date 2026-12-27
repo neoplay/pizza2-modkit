@@ -704,6 +704,32 @@ void canvas_begin_drag(Canvas* canvas, int kind) {
     SetCapture(canvas->window);
 }
 
+/* Cell of the building that canvas_pick would take, or -1. */
+static int cell_to_pick(const Canvas* canvas) {
+    const Map* map = &canvas->document->map;
+    if (canvas->mouse_inside) {
+        const POINT ground = to_ground(canvas, canvas->mouse);
+        const int visible = scene_object_at(canvas->scene, map, canvas->assets, ground.x, ground.y);
+        const int cell = canvas_cell_under_mouse(canvas); /* lamps and signs are hard to hit */
+        return visible >= 0 || cell < 0 || map->tiles[cell].object == NO_OBJECT ? visible : cell;
+    }
+    for (int cell = 0; canvas->selected_count > 0 && cell < cell_count(canvas); cell++)
+        if (canvas->selected[cell] && map->tiles[cell].object != NO_OBJECT) return cell;
+    return -1;
+}
+
+bool canvas_pick(Canvas* canvas) {
+    if (!canvas->document || canvas->drag != DRAG_NONE) return false;
+    int cells[MAX_PARTS];
+    const int cell = cell_to_pick(canvas);
+    if (cell < 0 || composite_cells(&canvas->document->map, cell, cells) == 0) return false;
+    const int object = canvas->document->map.tiles[cells[0]].object; /* the main one of its parts */
+    if (!assets_placeable(canvas->assets, object)) return false;
+    if (canvas->tool != TOOL_OBJECTS) canvas_set_tool(canvas, TOOL_OBJECTS);
+    canvas_set_brush(canvas, object);
+    return true;
+}
+
 static void left_button_down(Canvas* canvas, bool add) {
     if (canvas_edits_paths(canvas)) {
         path_button_down(canvas, add);

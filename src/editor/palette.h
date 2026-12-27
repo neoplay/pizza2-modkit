@@ -19,6 +19,7 @@ void palette_group_chosen(Palette* palette);
 void palette_subgroup_chosen(Palette* palette);
 int palette_selected(const Palette* palette); /* object or NO_OBJECT */
 void palette_select(Palette* palette, int object);
+void palette_reveal(Palette* palette, int object); /* selects it, and changes the category if necessary */
 void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item);
 
 #endif

@@ -70,6 +70,7 @@ enum {
     CMD_REDO,
     CMD_DELETE,
     CMD_ROTATE,
+    CMD_PICK,
     CMD_SELECT_NONE,
     CMD_GROUND,
     CMD_OBJECTS,
@@ -731,6 +732,15 @@ static void on_command(int id, int code) {
         case CMD_ROTATE:
             canvas_rotate(&canvas);
             break;
+        case CMD_PICK:
+            if (canvas_pick(&canvas)) {
+                update_tool();
+                palette_reveal(&palette, canvas.brush);
+                SetFocus(canvas.window);
+            } else {
+                MessageBeep(MB_OK);
+            }
+            break;
         case CMD_SELECT_NONE:
             canvas_cancel(&canvas);
             break;
@@ -811,6 +821,7 @@ static void create_menu(void) {
                 {0, NULL},
                 {CMD_DELETE, ED_MENU_DELETE},
                 {CMD_ROTATE, ED_MENU_ROTATE},
+                {CMD_PICK, ED_MENU_PICK},
                 {CMD_SELECT_NONE, ED_MENU_SELECT_NONE},
                 {0, NULL},
                 {CMD_PAINT_LANES, ED_MENU_PAINT_LANES},
@@ -934,6 +945,7 @@ static HACCEL create_accelerators(bool typing) {
                            {FCONTROL | FVIRTKEY, 'Y', CMD_REDO},
                            {FVIRTKEY, VK_DELETE, CMD_DELETE},
                            {FVIRTKEY, 'R', CMD_ROTATE},
+                           {FVIRTKEY, 'P', CMD_PICK},
                            {FVIRTKEY, 'G', CMD_FLAT},
                            {FVIRTKEY, '1', CMD_GROUND},
                            {FVIRTKEY, '2', CMD_OBJECTS},
@@ -1359,7 +1371,7 @@ static bool check_categories(void) {
     return ok;
 }
 
-/* Chooses every category in the window: the parts have to add up to the whole group. */
+/* Chooses every category in the window: the parts have to add up to the whole group. Then looks up some objects. */
 static bool check_palette(void) {
     for (int group = 0; group < GROUP_COUNT; group++) {
         SendMessageW(palette.group, CB_SETCURSEL, (WPARAM)group, 0);
@@ -1373,6 +1385,11 @@ static bool check_palette(void) {
             sum += SendMessageW(palette.list, LB_GETCOUNT, 0, 0);
         }
         if (all < 1 || (parts > 1 && sum != all)) return false;
+    }
+    for (int i = 0; i < assets.objects.count; i += 5) {
+        if (!assets_placeable(&assets, i) || composite_is_part(i)) continue;
+        palette_reveal(&palette, i);
+        if (palette_selected(&palette) != i) return false;
     }
     return true;
 }

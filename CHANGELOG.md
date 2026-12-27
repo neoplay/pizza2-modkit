@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Map editor:** the key P picks up the object under the mouse to place more of it
+
 ## v0.1.0
 
 The first release. It needs the German version 1.004 of the game, as sold on

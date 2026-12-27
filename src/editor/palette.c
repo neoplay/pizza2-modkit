@@ -120,6 +120,14 @@ void palette_select(Palette* palette, int object) {
     SendMessageW(palette->list, LB_SETCURSEL, (WPARAM)item, 0);
 }
 
+void palette_reveal(Palette* palette, int object) {
+    palette_select(palette, object);
+    if (palette_selected(palette) == object || !offered(palette, object)) return;
+    choose_group(palette, group_of(palette->assets, object));
+    palette_subgroup_chosen(palette);
+    palette_select(palette, object);
+}
+
 void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
     const bool selected = item->itemState & ODS_SELECTED;
     FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));

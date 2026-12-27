@@ -138,6 +138,7 @@
 #define ED_MENU_REDO L"&Wiederholen\tStrg+Y"
 #define ED_MENU_DELETE L"&Löschen\tEntf"
 #define ED_MENU_ROTATE L"&Drehen / Fahrtrichtung umkehren\tR"
+#define ED_MENU_PICK L"&Pipette: noch einmal setzen\tP"
 #define ED_MENU_SELECT_NONE L"&Auswahl aufheben\tEsc"
 #define ED_MENU_TOOL L"&Werkzeug"
 #define ED_TOOL_OBJECTS L"Objekte"
@@ -573,7 +574,8 @@
 #define ED_SAVED_SEVERE                                                                                               \
     L"Gespeichert. Mit dieser Karte stürzt das Spiel aber noch ab oder bleibt hängen, manchmal erst nach ein paar " \
     L"Spieltagen:\n\n%ls"
-#define ED_HINT_SELECT L"Klicken: auswählen   Ziehen: verschieben   Rechte Maustaste: Karte bewegen   Mausrad: Zoom"
+#define ED_HINT_SELECT \
+    L"Klicken: auswählen   Ziehen: verschieben   P: Pipette   Rechte Maustaste: Karte bewegen   Mausrad: Zoom"
 #define ED_HINT_PATH L"Klicken: Punkt setzen oder auswählen   Rechtsklick: fertig   Rechts ziehen: Karte bewegen"
 #define ED_HINT_GROUND L"Ziehen: Fläche malen   Rechts ziehen: Karte bewegen   Mausrad: Zoom"
 #define ED_HINT_COPY L"Ziehen: Fläche wählen   Klicken: einsetzen   Rechtsklick: andere Fläche"

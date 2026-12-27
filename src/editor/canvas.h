@@ -53,6 +53,9 @@ void canvas_document_opened(Canvas* canvas); /* resets selection and view */
 void canvas_toggle_flat(Canvas* canvas);     /* for the current tool */
 void canvas_set_tool(Canvas* canvas, Tool tool);
 void canvas_set_brush(Canvas* canvas, int object);
+/* Takes the building under the mouse, or else the selected one, to place more of it. Works with every tool. False if there
+   is none. */
+bool canvas_pick(Canvas* canvas);
 void canvas_center(Canvas* canvas, double x, double y);
 void canvas_zoom(Canvas* canvas, int steps, POINT around);
 void canvas_undo(Canvas* canvas);
