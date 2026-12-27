@@ -265,9 +265,9 @@ static void show_opinions(uint8_t* branch) {
     notify(GAME, MESSAGE_IGNORED, GUESTS_TITLE, text, 0);
 }
 
-/* Rates a recipe as the game will do when the player saves it, and keeps the rating it has in `rating`. Until then it only
-   counts how much there is of each ingredient. A recipe that has not changed keeps its rating, also when an opponent has
-   the same by now. */
+/* Rates a recipe as the game will do when the player saves or leaves it, and keeps the rating it has in `rating`. Until then
+   it only counts how much there is of each ingredient. A recipe that has not changed keeps its rating, also when an opponent
+   has the same by now. */
 static void rate_unsaved(uint8_t* recipe, uint8_t rating[RATING_SIZE]) {
     memcpy(rating, recipe + RATING, RATING_SIZE);
     weigh(recipe);

@@ -101,12 +101,10 @@
     L"G in einer eigenen Filiale: die Bewertung jeder Zielgruppe von 0 bis 100 und was die meisten Punkte kostet. Extras "   \
     L"sind Aquarium, Klavier, Flipper und Ähnliches. G im Pizza-Designer: was das Rezept für jede Zielgruppe verbessert. " \
     L"Die runden Anzeigen dort folgen jeder Zutat sofort."
-#define TIP_FIXED_RATINGS                                                                                                    \
-    L"Behebt drei Fehler des Spiels: Eine gute Fachkraft verbessert jetzt die Bewertungen, statt sie zu verschlechtern. "    \
-    L"Der "                                                                                                                  \
-    L"Landesgeschmack zählt für die Zutaten, die die Stadtinformation anzeigt. Und zurückgenommene Zutaten zählen beim " \
-    L"Rezept "                                                                                                               \
-    L"nicht mehr mit."
+#define TIP_FIXED_RATINGS                                                                                                       \
+    L"Behebt vier Fehler des Spiels: Eine gute Fachkraft verschlechtert die Bewertungen nicht mehr. Der Landesgeschmack "       \
+    L"zählt für die Zutaten, die die Stadtinformation anzeigt. Zurückgenommene Zutaten zählen beim Rezept nicht mehr mit. " \
+    L"Und ein geändertes Rezept wirkt sofort auf die Speisekarten."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
 #define TIP_REMOVE                                                                                                     \

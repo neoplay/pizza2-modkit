@@ -511,6 +511,40 @@ static void ignore_ingredients_taken_back(Patcher* p) {
     replace_code(p, RATE, original, LENGTH, &c);
 }
 
+/* A restaurant keeps the rating of its menu until 1714h of it is cleared. The game does that when the price or the list of
+   recipes changes and when a game is loaded, but not when a recipe is rated again. */
+static void renew_menu_ratings(Patcher* p) {
+    enum { RATE = 0x456920, GAME = 0x580f08, COMPANY_BY_NUMBER = 0x428db0, CLEAR_MENU_RATINGS = 0x41ad90 };
+    static const struct {
+        uint32_t address;
+        const char* original; /* call 456920h */
+    } calls[] = {
+        {0x4b73b7, "\xe8\x64\xf5\xf9\xff"}, /* the player saves it */
+        {0x4bc138, "\xe8\xe3\xa7\xf9\xff"}, /* looks at another one */
+        {0x4bcd43, "\xe8\xd8\x9b\xf9\xff"}, /* puts it on the menu */
+        {0x4bc0e1, "\xe8\x3a\xa8\xf9\xff"}, /* leaves the page */
+    };
+    const uint32_t rate_and_clear = p->cave;
+    Code c = {{0}, 0};
+    emit(&c, "\xff\x74\x24\x04", 4); /* push dword [esp+4] (number of the company) */
+    emit_branch(&c, p->cave, 0xe8, RATE);
+    emit(&c, "\xff\x74\x24\x04\x8b\x0d", 6), emit_u32(&c, GAME); /* push dword [esp+4]; mov ecx, [580f08h] */
+    emit_branch(&c, p->cave, 0xe8, COMPANY_BY_NUMBER);
+    emit(&c, "\x85\xc0", 2); /* test eax, eax */
+    const int no_company = emit_short_jump(&c, JE);
+    emit(&c, "\x8b\xc8", 2); /* mov ecx, eax */
+    emit_branch(&c, p->cave, 0xe8, CLEAR_MENU_RATINGS);
+    land(&c, no_company);
+    emit(&c, "\xc2\x04\x00", 3); /* ret 4 */
+    append_to_cave(p, &c);
+    for (size_t i = 0; i < sizeof calls / sizeof *calls; i++) {
+        if (memcmp(at(p, calls[i].address), calls[i].original, 5) != 0)
+            p->failed = true;
+        else
+            write_u32(at(p, calls[i].address) + 1, rate_and_clear - (calls[i].address + 5));
+    }
+}
+
 /* Mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
 static void correct_ratings(Patcher* p) {
     enum { ADD = 0x03 /* instead of sub */, NATIONAL_TASTE = 0xc8 };
@@ -523,6 +557,7 @@ static void correct_ratings(Patcher* p) {
        mov eax, [ecx+eax*4+0c8h] */
     change_byte(p, 0x41820e, "\x8b\x84\x81\xc8\x00\x00\x00", 7, 3, NATIONAL_TASTE - 4);
     ignore_ingredients_taken_back(p);
+    renew_menu_ratings(p);
 }
 
 bool patch_executable(Buffer* exe, const Patches* patches) {
