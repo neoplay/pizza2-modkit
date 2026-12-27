@@ -590,8 +590,9 @@ static void remember_floors(Patcher* p) {
 /* Mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
 static void correct_ratings(Patcher* p) {
     enum { ADD = 0x03 /* instead of sub */, NATIONAL_TASTE = 0xc8 };
-    /* Staff, furniture, menu and advertising times (100 - 3 * Fachkraft) / 100: the better, the worse. */
-    static const uint32_t subtractions[] = {0x4063d4, 0x4068a9, 0x405f17};
+    /* Staff, furniture, menu and advertising times (100 - 3 * Fachkraft) / 100, and advertising times (100 - 3 * Verkäufer)
+       / 100: the better, the worse. */
+    static const uint32_t subtractions[] = {0x4063d4, 0x4068a9, 0x405f17, 0x453d76};
     for (size_t i = 0; i < sizeof subtractions / sizeof *subtractions; i++)
         change_byte(p, subtractions[i], "\x2b\xca\x0f\xaf", 4, 0, ADD); /* sub ecx, edx; imul ecx, */
     change_byte(p, 0x40602a, "\x2b\xc8\xb8\x1f\x85", 5, 0, ADD);        /* sub ecx, eax; mov eax, */

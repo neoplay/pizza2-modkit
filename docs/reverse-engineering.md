@@ -139,6 +139,10 @@ With advertising for the restaurant that is a fourth part, but not when guests c
 is right for prices of the "Einkäufer". Seen in the game: 42 becomes 37 with +3 and 45 with -3.
 `correct_ratings` in `src/patch.c` corrects this and the mistake with the national taste below.
 
+The rating of an advertisement by a group (`sub_453b70`) has the same mistake with "Verkäufer" (0x4c and 0x64 of the player) at
+`0x453d76`: 72 becomes 65 with +3. Its area grows by 3 % for each point (`0x42eae4`), as promised. The other values of the character
+work as the text on their page says.
+
 **After the visit** (`0x44d5d5`) the opinion changes by another rating: the average of staff, furniture, menu and how much this guest
 likes the pizza, plus the surroundings. Who waits too long counts as 20 (-10), and stink bombs and the like as 0 (-20).
 
