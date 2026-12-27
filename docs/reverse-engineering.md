@@ -388,6 +388,15 @@ scrolling (`0x5439ab`). The paving repeats after (88, 44) and (88, -44) pixels, 
 To see medium and large restaurants, set the second number of `FILIALEN` in `daten\lon.ini` to 1 or 2 and start the
 London mission.
 
+## Saved games and changed levels
+
+A saved game (`Save\Games\save_<n>.piz`) brings its city along: objects, path networks and the values of `<id>.ini`. Tested with a game
+in Berlin: without trees, without buildings, with half of the path nodes, with another name and income, and even without
+`Ber.iso`, it loaded and played as before. Only what is found by the id of the city comes from the files as they are now, above all the
+ground picture. So an old game shows the new ground under the old objects.
+
+If the level is gone, the game crashes while loading, because the ground picture is missing (`0x54ad88`, reading 0).
+
 ## Map files
 
 `Isokarten\<id>.iso`, loaded by `sub_542080`; `tools/citymap.py` reads, writes and draws them. The ground (streets, water,
