@@ -31,8 +31,9 @@ static const wchar_t* const SINGLE_NAMES[SINGLE_SETTINGS] = {ED_SET_RENTS,  ED_S
 static const wchar_t* const SEASON_NAMES[SEASONS] = {ED_SPRING, ED_SUMMER, ED_AUTUMN, ED_WINTER};
 static const wchar_t* const GROUP_NAMES[GROUPS_OF_CITIZENS] = {ED_KIDS,    ED_TEENS, ED_STUDENTS, ED_WORKERS,
                                                                ED_YUPPIES, ED_RICH,  ED_SENIORS,  ED_TOURISTS};
-static const wchar_t* const INGREDIENT_NAMES[INGREDIENTS] = {ED_VEGETABLES, ED_MEAT,   ED_FISH,
-                                                             ED_FRUIT,      ED_CHEESE, ED_SPICES};
+/* In the order of the icons in the city information. The comment in the files of the cities is wrong. */
+static const wchar_t* const INGREDIENT_NAMES[INGREDIENTS] = {ED_VEGETABLES, ED_CHEESE, ED_MEAT,
+                                                             ED_FISH,       ED_FRUIT,  ED_SPICES};
 
 static HWND add(const wchar_t* class_name, const wchar_t* text, DWORD style, int x, int y, int width, int height, int id) {
     return dialog_add(dialog.window, class_name, text, style, (RECT){x, y, x + width, y + height}, id, dialog.font,

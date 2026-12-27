@@ -6,6 +6,7 @@
   and F the profession, after a question with the price. Like the buttons, it needs headquarters of level 2.
 - **Map editor:** the key P picks up the object under the mouse to place more of it
 - **Map editor:** moving the map is much smoother, above all in a large window
+- **Map editor:** the national taste for cheese, meat, fish and fruit had the wrong names
 
 ## v0.1.0
 

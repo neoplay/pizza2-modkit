@@ -133,8 +133,13 @@ below his threshold (`sub_44bd40`) and goes to the company he likes best. Afterw
 | Opinion | 100, others -10 | +10 | +8 | +5 | +3 | 0 | -3 | -5 | -10 | -20 |
 
 **The rating** (`sub_407f30`) goes from 0 to 100 for each group: the average of staff, furniture and menu, plus the surroundings.
-With advertising for the restaurant that is a fourth part, but not when guests choose. Two character values of the owner
-change each part by 3 % per point.
+With advertising for the restaurant that is a fourth part, but not when guests choose. Each part is multiplied by
+(100 - 3 * Fachkraft) / 100. **That is a mistake of the game**: +3 is stored as 3 (offset 0x44 of the player), so a good
+"Fachkraft" makes everything 9 % worse, although the text on the page for the character promises the opposite. The same formula
+is right for prices of the "Einkäufer". Seen in the game: 42 becomes 37 with +3 and 45 with -3.
+
+**After the visit** (`0x44d5d5`) the opinion changes by another rating: the average of staff, furniture, menu and how much this guest
+likes the pizza, plus the surroundings. Who waits too long counts as 20 (-10), and stink bombs and the like as 0 (-20).
 
 **Staff** (`sub_406400`, result at 0x17bc of the branch, wishes from `0x564820`). For each of the four averages it gives 25 points,
 plus a fifth of what is above the wish or minus a quarter of what is below it. The rest is taken off: a point for each year away
@@ -182,8 +187,7 @@ the average number on duty in the hours the restaurant is open. A manager adds o
 - Price: 100, minus 10 for each dollar the average is above the right price. That is income * factor + base + (11 - difficulty) / 2
   (`0x429240`) with income = `EINKOMMEN` / 50.
 - Variety: 100, minus (missing recipes)^4. Three missing leave 19, four nothing.
-- Recipes: average of the recipes for the group. From the code of the American version, not checked here: the taste for the
-  ingredients, a price below the right one (up to 40 points), how the pizza looks and whether the recipe is one of a kind.
+- Recipes: the average for the group, see below.
 
 | | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
 |---|---|---|---|---|---|---|---|---|
@@ -191,21 +195,55 @@ the average number on duty in the hours the restaurant is open. A manager adds o
 | Base | 4 | 5 | 8 | 8 | 10 | 8 | 7 | 12 |
 | Recipes wanted | 4 | 7 | 9 | 5 | 10 | 3 | 6 | 8 |
 
-**Surroundings** (`sub_407b80`) add for each guard or punk inside, and for vermin of three kinds times (count / 5 + 1, at most 4):
+**Recipes** (`sub_457e00`). A recipe gets ((look + taste) / 2 + pairs), 0 to 100, plus the price, plus the national taste, plus 10 for
+each ingredient that is one of the six favourites of the group (city + 0xfe4, shown in the city information).
+
+- Look (0x264, `sub_457570`) comes from four values. Colour (0x244): 100, minus 10 for each of 24 colours that has more or less than its
+  share, and 20 more if it is missing. Symmetry (0x248): pieces with one of the same kind and size opposite the middle (266, 274).
+  Size (0x24c): whether the pieces have the right size for their ingredient, from -3 to 1. Turn (0x258): whether opposite pieces
+  are turned the other way.
+- Taste (0x284, `sub_4576c0`): the share of each kind of ingredient times `GEMUESE` to `GEWUERZ` of the city file. Then each group
+  has its own wishes, see the table. Fewer than 20 pieces cost 5 each.
+- Pairs (0x2a4, `sub_457890`): the table at `0x56ca50` has 113 pairs that go together (tomato and mozzarella) and 67 that do not
+  (onions and fruit). They count for the kinds of ingredients that the group cares about.
+- Price (0x2e4, `sub_457a60`): 50 % of what it is above the right price is taken off. Below it there is a bonus.
+- National taste (`sub_4181e0`): 40 for kinds of ingredients the city likes, -40 for others, averaged over all but tomatoes.
+  **Another mistake of the game**: it reads `GESCHMACK` one place too far. The values are for vegetables, cheese, meat, fish, fruit and
+  spices, as the icons in the city information show (the comment in the files has another order). But for vegetables the game takes
+  the value of cheese, for cheese that of meat and so on, and for spices whatever comes next, which is not 0.
+
+| | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
+|---|---|---|---|---|---|---|---|---|
+| Colour | .33 | .7 | | .6 | | | | .33 |
+| Symmetry | .7 | .33 | .5 | .2 | .4 | .4 | .33 | .4 |
+| Turn | | | | .2 | | .3 | .4 | .33 |
+| Right size, each point | | | 50 | | 60 | 30 | 30 | |
+| Unusual (0x250), each point | | | 5 | -10 | 5 | 10 | -10 | 10 |
+| Fine (0x254), each point | | | 5 | | 10 | 10 | 5 | |
+| Unlike all other recipes | | | | | 30 | 5 | 30 | 30 |
+| More than 200 g | 10 | 40 | | | | -20 | | |
+| More than 300 g, in addition | | | | 40 | -20 | | -20 | 40 |
+| Bonus for a low price, at most | 40 | 10 | 20 | 30 | 5 | 0 | 40 | 20 |
+
+**Surroundings** (`sub_407b80`) add these for each guard, punk, star (0x14b4 of the branch, up to 5) and celebrity inside (person types
+0x17, 0x16, 0xf and 0x21), and for vermin of three kinds times (count / 5 + 1, at most 4):
 
 | | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
 |---|---|---|---|---|---|---|---|---|
 | Guard | 0 | -3 | -5 | 0 | 4 | 5 | 3 | 2 |
 | Punk | -7 | 0 | -5 | -3 | -17 | -20 | -15 | -11 |
+| Star | 1 | 1 | 2 | 2 | 4 | 5 | 3 | 3 |
+| Celebrity | 4 | 16 | 12 | 8 | 28 | 32 | 24 | 20 |
 | Vermin 0x1a | -1 | -2 | -2 | -3 | -6 | -7 | -5 | -4 |
 | Vermin 0x1b | -1 | -3 | -2 | -4 | -7 | -8 | -6 | -5 |
 | Vermin 0x1c | -1 | -1 | -1 | -1 | -2 | -3 | -2 | -2 |
 
-Two more parts are not clear: the circle (size / 60 + 0x14b4 of the branch) times 1 to 5, and visitors of the types 0xf and 0x21.
+The mayor compares the rating by the rich, without the surroundings, with 75, 78, 81, 84 and 87 for the stars, higher or lower
+by (60 - his opinion of the company) / 8.
 
-Compared with a restaurant in the running game: staff for kids (45), arrangement for kids and rich (67, 25), style and music for all,
-price for kids, teens and seniors (68, 88, 98). The rest is from the code, with [openpizza2](https://github.com/zgredex/openpizza2) as a
-guide.
+Checked in the running game, by having it compute the ratings itself: three recipes with every single value, the menu, music,
+style, staff, guards, punks, celebrities, one kind of vermin, stars and attacks. Not checked: the manager, what the mayor does, the
+opinion after a visit, and furniture of mixed styles. [openpizza2](https://github.com/zgredex/openpizza2) was the guide.
 
 ## Computer opponents
 
