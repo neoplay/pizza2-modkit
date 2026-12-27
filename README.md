@@ -21,7 +21,7 @@ more smoothly and adds a map editor. One click installs everything, another one 
 |---|---|
 | 🖥️ **Made for today's monitors** | See more of the city on 16:9 and 21:9, on the whole screen or in a window |
 | 🎞️ **Smoother and faster** | A fluid view of the city, and keys that speed up the game |
-| 👩‍🍳 **Fewer clicks** | Train the whole staff of a restaurant at once, and see how your guests rate it |
+| 👩‍🍳 **Fewer clicks** | Train the whole staff of a restaurant at once, see how your guests rate it, and get advice for your recipes |
 | 🏙️ **Your own levels** | Play your own cities next to the original ones |
 | 🗺️ **Map editor** | Place buildings, draw streets and walkways, paint the ground, and have the map checked |
 | 🛟 **Safe to try** | No original file gets lost, and the mod can be removed at any time |

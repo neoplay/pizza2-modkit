@@ -53,7 +53,7 @@ restaurants of all three sizes, saving, loading (also saves of the original in t
 and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
 
 `src/speed/speed.c` (keys 1 to 4), `src/training/training.c` (keys K, T, F on the staff page) and `src/guests/guests.c` (key G in
-a restaurant) are libraries for the game, like
+a restaurant and, `recipe.c`, in the pizza designer) are libraries for the game, like
 `src/crashlog`. They check all places they change at run time and change different ones, so each works without the other.
 
 `src/status.c` decides what the window of the mod-kit offers: nothing but the folder without a usable game. The game is the German version 1.004 from GOG.

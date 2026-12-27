@@ -199,15 +199,28 @@ the average number on duty in the hours the restaurant is open. A manager adds o
 **Recipes** (`sub_457e00`). A recipe gets ((look + taste) / 2 + pairs), 0 to 100, plus the price, plus the national taste, plus 10 for
 each ingredient that is one of the six favourites of the group (city + 0xfe4, shown in the city information).
 
-- Look (0x264, `sub_457570`) comes from four values. Colour (0x244): 100, minus 10 for each of 24 colours that has more or less than its
-  share, and 20 more if it is missing. Symmetry (0x248): pieces with one of the same kind and size opposite the middle (266, 274).
-  Size (0x24c): whether the pieces have the right size for their ingredient, from -3 to 1. Turn (0x258): whether opposite pieces
-  are turned the other way.
+- Look (0x264, `sub_457570`) comes from four values, 0 to 100 but the size.
+  - Spread (0x244, `sub_457150`, `sub_4566f0`): a picture (game + 0xa0) divides the pizza into 24 fields. Each piece covers an
+    ellipse, and its pixels count for the fields they are in (0x1e0). 100, minus 10 for each field with less than half or more than
+    twice the average, and 20 more if it is empty. The fields at the top and the bottom are only narrow strips along the rim.
+  - Symmetry (0x248, `sub_457210`): for each ingredient and size with fewer than 20 pieces, a piece needs one of the same kind
+    opposite the middle (266, 274), at the same distance or further out, give or take 15 pixels. The pairs found give 5, 10, 15 and
+    then 20 each, and each missing one costs 10. So it takes seven pairs for 100. Kinds with 20 pieces or more do not count.
+  - Size (0x24c, `sub_457400`): how well the size suits the ingredient (ingredient + 0xc8 + size, from -3 to 1), average by weight.
+  - Turn (0x258, `sub_456f40`): 100 if the pieces of the pairs are turned by more than 90 degrees against each other on average, else
+    0. Only for ingredients and sizes where a turn is visible (`sub_456d10`).
 - Taste (0x284, `sub_4576c0`): the share of each kind of ingredient times `GEMUESE` to `GEWUERZ` of the city file. Then each group
-  has its own wishes, see the table. Fewer than 20 pieces cost 5 each.
+  has its own wishes, see the table. Fewer than 20 pieces cost 5 each. A recipe is not unlike
+  another one (0x240, `sub_456fa0`) if 80 % of the ingredients are the same with 80 to 120 % of the weight. That includes the recipes of
+  the opponents, who begin with the same three. It is only looked at when a recipe is rated.
 - Pairs (0x2a4, `sub_457890`): the table at `0x56ca50` has 113 pairs that go together (tomato and mozzarella) and 67 that do not
-  (onions and fruit). They count for the kinds of ingredients that the group cares about.
+  (onions and fruit). They count for the kinds of ingredients that the group cares about. More than 20
+  points are too much of a good thing: 25 count as 15.
+- The sum of these three (0x2c4, `sub_4579c0`) is what the dials of the pizza designer show. An effect of the player adds 10 % for
+  each good one (player + 0xa8, + 0xe8) and takes 5 % for each bad one (+ 0x1cc). The game rates a recipe when it is saved
+  (`sub_4541c0` counts the ingredients, `sub_456920` rates), not while the player puts ingredients on it.
 - Price (0x2e4, `sub_457a60`): 50 % of what it is above the right price is taken off. Below it there is a bonus.
+  Here the right price is higher in larger restaurants (branch + 0x38), by 2 or 4 times the income.
 - National taste (`sub_4181e0`): 40 for kinds of ingredients the city likes, -40 for others, averaged over all but tomatoes.
   **Another mistake of the game**: it reads `GESCHMACK` one place too far. The values are for vegetables, cheese, meat, fish, fruit and
   spices, as the icons in the city information show (the comment in the files has another order). But for vegetables the game takes
@@ -215,7 +228,7 @@ each ingredient that is one of the six favourites of the group (city + 0xfe4, sh
 
 | | Kids | Teens | Students | Workers | Yuppies | Rich | Seniors | Tourists |
 |---|---|---|---|---|---|---|---|---|
-| Colour | .33 | .7 | | .6 | | | | .33 |
+| Spread | .33 | .7 | | .6 | | | | .33 |
 | Symmetry | .7 | .33 | .5 | .2 | .4 | .4 | .33 | .4 |
 | Turn | | | | .2 | | .3 | .4 | .33 |
 | Right size, each point | | | 50 | | 60 | 30 | 30 | |
@@ -239,13 +252,14 @@ each ingredient that is one of the six favourites of the group (city + 0xfe4, sh
 | Vermin 0x1b | -1 | -3 | -2 | -4 | -7 | -8 | -6 | -5 |
 | Vermin 0x1c | -1 | -1 | -1 | -1 | -2 | -3 | -2 | -2 |
 
-`src/guests/guests.c` shows these ratings in the game. The view is at offset 0x290 of the game (4 is an own restaurant, 0x9c). The
+`src/guests/guests.c` shows these ratings in the game, `recipe.c` next to it finds what would improve a recipe the most. The view is at offset 0x290 of the game (4 is an own restaurant, 0x9c). The
 handler of the main window (`0x43e150`, registered at `0x43f0c0`) gets the key.
 
 The mayor compares the rating by the rich, without the surroundings, with 75, 78, 81, 84 and 87 for the stars, higher or lower
 by (60 - his opinion of the company) / 8.
 
-Checked in the running game, by having it compute the ratings itself: three recipes with every single value, the menu, music,
+Checked in the running game, by having it compute the ratings itself: 1500 random recipes with every single value, down to the
+pixels in the 24 fields (only the price differs by 1 now and then, by rounding), the menu, music,
 style, staff, guards, punks, celebrities, one kind of vermin, stars and attacks. Not checked: the manager, what the mayor does, the
 opinion after a visit, and furniture of mixed styles. [openpizza2](https://github.com/zgredex/openpizza2) was the guide.
 

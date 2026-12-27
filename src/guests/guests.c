@@ -1,5 +1,6 @@
 /* modkit_guests.dll: loaded by the patched game. In an own restaurant, G shows for each group of citizens what it thinks of
-   the restaurant, from 0 to 100, and what costs the most points.
+   the restaurant, from 0 to 100, and what costs the most points. In the pizza designer it shows the same for the recipe, see
+   recipe.c.
 
    The points are those of the game. What costs them is worked out here from the values the game has stored for the
    restaurant. How it rates is explained in docs/reverse-engineering.md, "What guests think of a restaurant". */
@@ -13,6 +14,7 @@
 #include <string.h>
 
 #include "../messages.h"
+#include "recipe.h"
 
 #define THISCALL __attribute__((thiscall))
 
@@ -20,7 +22,17 @@
 #define GAME (*(uint8_t**)0x580f08)
 #define HANDLER_ARGUMENT 0x43f0c0u /* push 43e150h, the handler of the main window */
 
-enum { GAME_CITIES = 4, GAME_BRANCH = 0x9c, GAME_PAGE = 0x264, GAME_QUESTION = 0x268, GAME_VIEW = 0x290, VIEW_BRANCH = 4 };
+enum {
+    GAME_CITIES = 4,
+    GAME_RECIPE = 0x98,
+    GAME_BRANCH = 0x9c,
+    GAME_PAGE = 0x264,
+    GAME_QUESTION = 0x268,
+    GAME_VIEW = 0x290,
+    GAME_CITY = 0x2f4,
+    VIEW_BRANCH = 4,
+    VIEW_RECIPE = 5
+};
 enum { BRANCH_OWNER = 0x30, BRANCH_CITY = 0x34, BRANCH_STAFF = 0x1500, BRANCH_STAFF_COUNT = 0x1514, BRANCH_PLACE = 0x16f0 };
 enum { BRANCH_MUSIC = 0x14d8, BRANCH_OWN_RECIPE = 0x14dc, BRANCH_HOURS = 0x1a08, BRANCH_ATTACKS = 0x187c };
 enum { PRICE_POINTS = 0x179c, STYLE_POINTS = 0x17dc, ARRANGEMENT_POINTS = 0x17fc, MUSIC_POINTS = 0x181c };
@@ -29,6 +41,8 @@ enum { DECORATION = 0x1868, EXTRAS = 0x186c };
 enum { CITY_STYLES = 0x200, NO_MUSIC = -1, STYLES = 4 };
 enum { PERSON_SKILL = 4, PERSON_MOTIVATION = 0xc, PERSON_AGE = 0x38, COMPANY_GUARD_LEVEL = 0x64 };
 enum { PUNK = 0x16, GUARD = 0x17, VERMIN = 0x1a, VERMIN_KINDS = 3, SHIFTS = 8 };
+/* Of a recipe: all that rating it writes, and in there how much lies on each of the 24 fields of the pizza. */
+enum { RATING = 0x64, RATING_SIZE = 0x2e4 - RATING, RECIPE_FIELDS = 0x1e0, RECIPE_FIELDS_SIZE = 24 * 4 };
 enum { EVENT_KEY = 0xe, GROUPS = 8, MESSAGE_IGNORED = -99921 };
 
 typedef void(__cdecl* Handler)(uint8_t* window, int id, int event, int value);
@@ -41,6 +55,8 @@ typedef int THISCALL (*Count)(const void* object);
 typedef int THISCALL (*Condition)(const uint8_t* branch);
 typedef int THISCALL (*CountPersons)(const uint8_t* place, int kind);
 typedef int THISCALL (*OwnNumber)(const uint8_t* game);
+typedef void THISCALL (*Weigh)(uint8_t* recipe);
+typedef void THISCALL (*RateRecipe)(uint8_t* recipe, int company);
 typedef uint8_t* THISCALL (*CompanyOf)(const uint8_t* game, int number);
 typedef void THISCALL (*Notify)(uint8_t* game, int id, const char* title, const char* text, int);
 
@@ -54,6 +70,8 @@ static const Count count_guards = (Count)0x40dbf0, count_recipes = (Count)0x41ae
 static const Condition condition_of = (Condition)0x407930, quality_of = (Condition)0x40a420;
 static const CountPersons count_persons = (CountPersons)0x40fb50;
 static const OwnNumber own_number = (OwnNumber)0x4229e0;
+static const Weigh weigh = (Weigh)0x4541c0;
+static const RateRecipe rate_recipe = (RateRecipe)0x456920;
 static const CompanyOf company_of = (CompanyOf)0x428db0;
 static const Notify notify = (Notify)0x422d30;
 
@@ -239,20 +257,53 @@ static void show_opinions(uint8_t* branch) {
     notify(GAME, MESSAGE_IGNORED, GUESTS_TITLE, text, 0);
 }
 
-/* The restaurant on the screen if it is one of the player's own and nothing covers its page, or null. */
-static uint8_t* shown_branch(void) {
-    const uint8_t* game = GAME;
-    if (!game || read_int(game, GAME_VIEW) != VIEW_BRANCH || !read_int(game, GAME_PAGE) || read_int(game, GAME_QUESTION))
-        return NULL;
-    uint8_t* branch = *(uint8_t* const*)(game + GAME_BRANCH);
-    return branch && read_int(branch, BRANCH_OWNER) == own_number(game) ? branch : NULL;
+static void show_advice(uint8_t* recipe) {
+    const uint8_t* city = lookup(GAME + GAME_CITIES, read_int(GAME, GAME_CITY), NULL);
+    if (!city) return;
+    /* While the player puts ingredients on it, the game does not rate it. These are the calls it does it with later.
+       A recipe that has not changed keeps its rating, also when an opponent has the same by now. */
+    uint8_t rating[RATING_SIZE];
+    memcpy(rating, recipe + RATING, sizeof rating);
+    weigh(recipe);
+    rate_recipe(recipe, own_number(GAME));
+    if (memcmp(recipe + RECIPE_FIELDS, rating + RECIPE_FIELDS - RATING, RECIPE_FIELDS_SIZE) == 0)
+        memcpy(recipe + RATING, rating, sizeof rating);
+    char text[1000];
+    int length = 0;
+    for (int g = 0; g < GROUPS; g++) {
+        char advice[60];
+        recipe_advice(GAME, city, recipe, g, advice, sizeof advice);
+        length += snprintf(text + length, sizeof text - (size_t)length, "%s%s: %d\n%s", g ? "\n" : "", GROUP_NAMES[g],
+                           recipe_points(recipe, g), advice);
+    }
+    memcpy(recipe + RATING, rating, sizeof rating); /* only asking must not change the game */
+    notify(GAME, MESSAGE_IGNORED, RECIPE_TITLE, text, 0);
 }
+
+/* Whether the page of a view is on the screen and nothing covers it. */
+static bool shows(int view) {
+    const uint8_t* game = GAME;
+    return game && read_int(game, GAME_VIEW) == view && read_int(game, GAME_PAGE) && !read_int(game, GAME_QUESTION);
+}
+
+/* The restaurant on the screen if it is one of the player's own, or null. */
+static uint8_t* shown_branch(void) {
+    if (!shows(VIEW_BRANCH)) return NULL;
+    uint8_t* branch = *(uint8_t* const*)(GAME + GAME_BRANCH);
+    return branch && read_int(branch, BRANCH_OWNER) == own_number(GAME) ? branch : NULL;
+}
+
+static uint8_t* shown_recipe(void) { return shows(VIEW_RECIPE) ? *(uint8_t* const*)(GAME + GAME_RECIPE) : NULL; }
 
 /* Gets the events of the main window instead of its own function. Keys in text fields do not get here. */
 static void __cdecl handle_window(uint8_t* window, int id, int event, int value) {
-    uint8_t* branch = event == EVENT_KEY && (value | 0x20) == 'g' ? shown_branch() : NULL;
+    const bool asked = event == EVENT_KEY && (value | 0x20) == 'g';
+    uint8_t* branch = asked ? shown_branch() : NULL;
+    uint8_t* recipe = asked ? shown_recipe() : NULL;
     if (branch)
         show_opinions(branch);
+    else if (recipe)
+        show_advice(recipe);
     else
         main_handler(window, id, event, value);
 }

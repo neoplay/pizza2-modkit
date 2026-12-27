@@ -21,7 +21,7 @@ Mapeditor. Ein Klick installiert alles, ein weiterer entfernt es wieder.
 |---|---|
 | 🖥️ **Für heutige Monitore** | Mehr von der Stadt sehen in 16:9 und 21:9, im Vollbild oder im Fenster |
 | 🎞️ **Flüssiger und schneller** | Eine flüssige Stadtansicht und Tasten, die das Spiel beschleunigen |
-| 👩‍🍳 **Weniger Klicks** | Das Personal einer ganzen Filiale auf einmal ausbilden und die Bewertung der Gäste ansehen |
+| 👩‍🍳 **Weniger Klicks** | Das Personal einer ganzen Filiale auf einmal ausbilden, die Bewertung der Gäste ansehen und Rat für Rezepte bekommen |
 | 🏙️ **Eigene Levels** | Deine eigenen Städte neben den originalen spielen |
 | 🗺️ **Mapeditor** | Gebäude setzen, Straßen und Gehwege zeichnen, den Boden malen und die Karte prüfen lassen |
 | 🛟 **Gefahrlos ausprobieren** | Keine Originaldatei geht verloren, und der Mod lässt sich jederzeit entfernen |

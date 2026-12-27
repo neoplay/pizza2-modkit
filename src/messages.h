@@ -97,10 +97,9 @@
     L"Im Personalfenster einer Filiale: K = Kur, T = Tempo, F = Fachausbildung für alle, die es brauchen. Vorher fragt " \
     L"das "                                                                                                               \
     L"Spiel nach und nennt den Preis. Wie bei den Knöpfen brauchst du ein Hauptquartier Level 2."
-#define TIP_GUESTS                                                                                                    \
-    L"In einer eigenen Filiale: G zeigt für jede Zielgruppe die Bewertung von 0 bis 100 und was die meisten Punkte " \
-    L"kostet. "                                                                                                       \
-    L"Extras sind Aquarium, Klavier, Fernseher, Flipper und Ähnliches."
+#define TIP_GUESTS                                                                                                         \
+    L"G in einer eigenen Filiale: die Bewertung jeder Zielgruppe von 0 bis 100 und was die meisten Punkte kostet. Extras " \
+    L"sind Aquarium, Klavier, Flipper und Ähnliches. G im Pizza-Designer: was das Rezept für jede Zielgruppe verbessert."
 #define TIP_FIXED_RATINGS                                                                                                 \
     L"Behebt zwei Fehler des Spiels: Eine gute Fachkraft verbessert jetzt die Bewertungen, statt sie zu verschlechtern. " \
     L"Und "                                                                                                               \
@@ -761,5 +760,31 @@
 #define GUESTS_TASTE "Rezepte unpassend"
 #define GUESTS_PUNKS "Punks"
 #define GUESTS_VERMIN "Ungeziefer"
+
+/* The page with the advice for a recipe, with the same room. */
+#define RECIPE_TITLE "Rezeptberater"
+#define RECIPE_CONTENT "gelungen"
+#define RECIPE_FEW_PIECES "mind. %d Stücke"
+#define RECIPE_SPREAD "gleichmäßig belegen"
+#define RECIPE_SYMMETRY "symmetrisch belegen"
+#define RECIPE_TURN "Stücke gegendrehen"
+#define RECIPE_MORE_THAN "mehr als %d g"
+#define RECIPE_AT_MOST "höchstens %d g"
+#define RECIPE_KNOWN "einzigartiger"
+#define RECIPE_FINER "feinere Zutaten"
+#define RECIPE_UNUSUAL "Ausgefalleneres"
+#define RECIPE_USUAL "Gewöhnlicheres"
+#define RECIPE_SMALLER "kleinere Stücke"
+#define RECIPE_LARGER "größere Stücke"
+#define RECIPE_LESS "weniger %s"
+#define RECIPE_MORE "mehr %s"
+#define RECIPE_WITHOUT "ohne %.15s"
+#define RECIPE_WITH "dazu %.15s"
+#define RECIPE_VEGETABLES "Gemüse"
+#define RECIPE_CHEESE "Käse"
+#define RECIPE_MEAT "Fleisch"
+#define RECIPE_FISH "Fisch"
+#define RECIPE_FRUIT "Obst"
+#define RECIPE_SPICES "Gewürze"
 
 #endif

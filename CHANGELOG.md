@@ -5,6 +5,7 @@
 - **Game:** train the whole staff of a restaurant at once. On its staff page, K sends everybody to a cure, T trains the speed
   and F the profession, after a question with the price. Like the buttons, it needs headquarters of level 2.
 - **Game:** see the ratings by the guests. In an own restaurant, G shows the rating of each group and what costs the most points.
+- **Game:** advice for recipes. In the pizza designer, G shows what would improve the recipe the most for each group.
 - **Game:** two mistakes of the game are corrected. A good "Fachkraft" now improves the ratings instead of making them worse, and
   the national taste counts for the ingredients that the city information shows.
 - **Mod-kit:** a smaller, clearer window with three groups of options

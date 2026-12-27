@@ -52,8 +52,8 @@ $(SPEED): src/speed/speed.c Makefile | $(BUILD)
 $(TRAINING): src/training/training.c src/messages.h Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $<
 
-$(GUESTS): src/guests/guests.c src/messages.h Makefile | $(BUILD)
-	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $<
+$(GUESTS): src/guests/guests.c src/guests/recipe.c src/guests/recipe.h src/messages.h Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $(filter %.c,$^)
 
 $(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) $(SPEED) $(TRAINING) $(GUESTS) | $(BUILD)
 	$(WINDRES) -I src -I $(BUILD) $< $@
