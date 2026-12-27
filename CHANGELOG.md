@@ -1,23 +1,34 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
 
-- **Game:** train the whole staff of a restaurant at once. On its staff page, K sends everybody to a cure, T trains the speed
-  and F the profession, after a question with the price. Like the buttons, it needs headquarters of level 2.
-- **Game:** see the ratings by the guests. In an own restaurant, G shows the rating of each group and what costs the most points.
-- **Game:** advice for recipes. In the pizza designer, G shows what would improve the recipe the most for each group.
-- **Game:** the dials of the pizza designer follow each ingredient at once, not only when the recipe is saved.
-- **Game:** six mistakes of the game are corrected. A good "Fachkraft" now improves the ratings instead of making them worse,
-  and so does a good "Verkäufer" for advertising,
-  the national taste counts for the ingredients that the city information shows, ingredients taken back no longer count for a
-  recipe, and a changed recipe changes the rating of the menu at once, not only after the next change of the price. A floor that
-  was bought is still there after loading, and guests notice it. Floors bought before have to be bought again.
-- **Mod-kit and map editor:** a new look and an icon
-- **Mod-kit:** a smaller, clearer window with three groups of options
-- **Mod-kit:** while the game runs, the buttons *Spielen* and *Mod entfernen* are disabled
-- **Map editor:** the key P picks up the object under the mouse to place more of it
-- **Map editor:** moving the map is much smoother, above all in a large window
-- **Map editor:** the national taste for cheese, meat, fish and fruit had the wrong names
+**New in the game**
+
+- **See what your guests think:** in your own restaurant, G shows the rating by each group and what costs the most points.
+- **Advice for recipes:** in the pizza designer, G shows what would improve the recipe the most for each group. The dials there
+  follow each ingredient at once.
+- **Train a whole restaurant:** on its staff page, K sends everybody to a cure, T trains the speed and F the profession, after a
+  question with the price. Like the buttons, it needs headquarters of level 2.
+
+**Corrected mistakes of the original**
+
+- A floor that you buy is still there after loading, and guests notice it. Floors bought before have to be bought once more.
+- A good "Fachkraft" improves the ratings and a good "Verkäufer" the advertisements. Both made them worse.
+- A changed recipe changes the rating of the menu at once, not only after the next change of the price.
+- Ingredients taken back no longer count for a recipe.
+- The national taste counts for the ingredients that the city information shows.
+
+**Mod-kit and map editor**
+
+- A new look with an icon, and a smaller, clearer window
+- *Spielen* and *Mod entfernen* are disabled while the game runs.
+- Map editor: the key P picks up the object under the mouse to place more of it. Moving the map is much smoother.
+- Map editor: the national taste for cheese, meat, fish and fruit had the wrong names. Please check it in your own cities.
+
+**Update:** close the game and the mod-kit, unpack the ZIP over the old folder and click *Spielen*. Your own cities and saved games
+stay. If you changed the included level *Nachtschicht* (`znb`), copy it first, because it is replaced.
+
+This is still an early version. If the game crashes, please keep `modkit-crash.txt` from the game folder for the report.
 
 ## v0.1.0
 
