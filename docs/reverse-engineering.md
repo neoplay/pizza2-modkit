@@ -320,5 +320,5 @@ frame: width, height, x, y (u16) and data size (u32, u16 in version 1). Then the
 ## Unused content
 
 Not named by the program or any data file: `intro_hand_s.bik`, `mus_trouble.wav`, `sfx_action_smells_*.wav`,
-`startscreen00.tga`. Objects that no city uses: empty restaurants and storehouses of the sizes B and C, `STATUELOEWE`, `ZEUS`,
-`MADONNA`, `W_KLASS_E` (unfinished).
+`startscreen00.tga`. Objects that no city uses: empty restaurants and storehouses of the sizes B and C, `BAUMGITTER`,
+`W_KLASS_E` (unfinished) and the signs `S_ENDE30`, `S_BUSH_L` and `S_FUSSGANG_L`.
