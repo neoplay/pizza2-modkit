@@ -50,6 +50,7 @@ das sagt nichts aus. Das Mod-Kit prüft das Programm, bevor es etwas ändert, un
 1. Lade `Pizza2-Modkit.zip` von der [Release-Seite](https://github.com/neoplay/pizza2-modkit/releases) herunter und
    entpacke es in einen eigenen Ordner.
 2. Starte `Pizza2-Modkit.exe`. Findet es das Spiel nicht von selbst, wähle den Spielordner aus.
+   Möglicherweise [warnt dich Windows](#fragen) vorher.
 3. Wähle deine Optionen und klicke auf **Spielen**.
 
 Das ist alles. Beim ersten Start wird der Mod installiert, spätere Änderungen kommen auf dieselbe Weise ins Spiel. Bleib
@@ -66,6 +67,23 @@ an. Der Editor erinnert dich an alles, was ein funktionierendes Level braucht, v
 sichert deine Arbeit. Der nächste Klick auf **Spielen** bringt das Level ins Spiel.
 
 ## Fragen
+
+<details>
+<summary>Windows oder mein Virenscanner warnt vor dem Mod-Kit</summary>
+
+<br>
+
+Die Programme sind nicht signiert, weil ein Zertifikat jedes Jahr Geld kostet. Windows kennt sie deshalb nicht und zeigt
+möglicherweise „Der Computer wurde durch Windows geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem
+ausführen**.
+
+Auch manche Virenscanner können misstrauisch werden, weil das Mod-Kit eine veränderte Kopie des Spielprogramms anlegt.
+Genau das ist seine Aufgabe.
+
+Lade es nur von der [Release-Seite](https://github.com/neoplay/pizza2-modkit/releases) dieses Projekts herunter. GitHub
+baut die Pakete aus dem Quellcode, den du hier siehst. Bist du trotzdem unsicher, starte es nicht oder baue es selbst.
+
+</details>
 
 <details>
 <summary>Verändert das mein Spiel?</summary>
