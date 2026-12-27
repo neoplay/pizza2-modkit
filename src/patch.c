@@ -545,6 +545,48 @@ static void renew_menu_ratings(Patcher* p) {
     }
 }
 
+/* sub_40c170(style, colour) draws the floor of a restaurant. Buying one does not store it, so it is gone after loading, and
+   guests keep complaining about bare concrete. Now drawing stores it, and the furniture is rated again. */
+static void remember_floors(Patcher* p) {
+    enum { DRAW_FLOOR = 0x40c170, LENGTH = 6 };
+    static const char original[] = "\x81\xec\xa0\x00\x00\x00"; /* sub esp, 0a0h */
+    Code c = {{0}, 0};
+    emit(&c, "\x8b\x44\x24\x04\x89\x81\xfc\x19\x00\x00", 10); /* mov eax, [esp+4]; mov [ecx+19fch], eax */
+    emit(&c, "\x8b\x44\x24\x08\x89\x81\x00\x1a\x00\x00", 10); /* mov eax, [esp+8]; mov [ecx+1a00h], eax */
+    emit(&c, "\xc7\x81\x18\x17\x00\x00\x00\x00\x00\x00", 10); /* mov dword [ecx+1718h], 0 */
+    emit(&c, original, LENGTH);
+    emit_branch(&c, p->cave, 0xe9, DRAW_FLOOR + LENGTH);
+    replace_code(p, DRAW_FLOOR, original, LENGTH, &c);
+
+    /* The page of the furniture turns its dials when furniture is moved, but not for a floor. */
+    enum { BUY_FLOOR = 0x495ba5, RATE_FURNITURE = 0x406760, TURN_DIAL = 0x4ce8a0 };
+    static const char call[] = "\xe8\xc6\x65\xf7\xff"; /* call 40c170h */
+    const uint32_t draw_and_turn_dials = p->cave;
+    Code d = {{0}, 0};
+    emit(&d, "\x53\x56\x8b\xf1", 4);                 /* push ebx; push esi; mov esi, ecx (restaurant) */
+    emit(&d, "\xff\x74\x24\x10\xff\x74\x24\x10", 8); /* push dword [esp+10h] (colour); push dword [esp+10h] (style) */
+    emit_branch(&d, p->cave, 0xe8, DRAW_FLOOR);
+    emit(&d, "\xa1\x08\x0f\x58\x00\x83\xb8\x64\x02\x00\x00\x00",
+         12); /* mov eax, [580f08h]; cmp dword [eax+264h], 0 (page) */
+    const int no_page = emit_short_jump(&d, JE);
+    emit(&d, "\x33\xdb", 2); /* xor ebx, ebx (group) */
+    const int next = d.size;
+    emit(&d, "\xff\x35\x88\x35\x58\x00\x53\x8b\xce", 9); /* push dword [583588h] (text); push ebx; mov ecx, esi */
+    emit_branch(&d, p->cave, 0xe8, RATE_FURNITURE);
+    emit(&d, "\x50\x53\x68\x59\x05\x00\x00", 7);                  /* push eax; push ebx; push 559h (first dial) */
+    emit(&d, "\xa1\x08\x0f\x58\x00\xff\xb0\x64\x02\x00\x00", 11); /* mov eax, [580f08h]; push dword [eax+264h] */
+    emit_branch(&d, p->cave, 0xe8, TURN_DIAL);
+    emit(&d, "\x83\xc4\x14\x43\x83\xfb\x08", 7); /* add esp, 14h; inc ebx; cmp ebx, 8 */
+    emit_byte(&d, JL), emit_byte(&d, next - d.size - 1);
+    land(&d, no_page);
+    emit(&d, "\x5e\x5b\xc2\x08\x00", 5); /* pop esi; pop ebx; ret 8 */
+    append_to_cave(p, &d);
+    if (memcmp(at(p, BUY_FLOOR), call, 5) != 0)
+        p->failed = true;
+    else
+        write_u32(at(p, BUY_FLOOR) + 1, draw_and_turn_dials - (BUY_FLOOR + 5));
+}
+
 /* Mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
 static void correct_ratings(Patcher* p) {
     enum { ADD = 0x03 /* instead of sub */, NATIONAL_TASTE = 0xc8 };
@@ -558,6 +600,7 @@ static void correct_ratings(Patcher* p) {
     change_byte(p, 0x41820e, "\x8b\x84\x81\xc8\x00\x00\x00", 7, 3, NATIONAL_TASTE - 4);
     ignore_ingredients_taken_back(p);
     renew_menu_ratings(p);
+    remember_floors(p);
 }
 
 bool patch_executable(Buffer* exe, const Patches* patches) {

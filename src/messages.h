@@ -102,9 +102,9 @@
     L"sind Aquarium, Klavier, Flipper und Ähnliches. G im Pizza-Designer: was das Rezept für jede Zielgruppe verbessert. " \
     L"Die runden Anzeigen dort folgen jeder Zutat sofort."
 #define TIP_FIXED_RATINGS                                                                                                       \
-    L"Behebt vier Fehler des Spiels: Eine gute Fachkraft verschlechtert die Bewertungen nicht mehr. Der Landesgeschmack "       \
+    L"Behebt fünf Fehler des Spiels: Eine gute Fachkraft verschlechtert die Bewertungen nicht mehr. Der Landesgeschmack "      \
     L"zählt für die Zutaten, die die Stadtinformation anzeigt. Zurückgenommene Zutaten zählen beim Rezept nicht mehr mit. " \
-    L"Und ein geändertes Rezept wirkt sofort auf die Speisekarten."
+    L"Ein geändertes Rezept wirkt sofort auf die Speisekarten. Und ein gekaufter Boden zählt und bleibt nach dem Laden."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
 #define TIP_REMOVE                                                                                                     \

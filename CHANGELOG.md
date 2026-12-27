@@ -7,9 +7,10 @@
 - **Game:** see the ratings by the guests. In an own restaurant, G shows the rating of each group and what costs the most points.
 - **Game:** advice for recipes. In the pizza designer, G shows what would improve the recipe the most for each group.
 - **Game:** the dials of the pizza designer follow each ingredient at once, not only when the recipe is saved.
-- **Game:** four mistakes of the game are corrected. A good "Fachkraft" now improves the ratings instead of making them worse,
+- **Game:** five mistakes of the game are corrected. A good "Fachkraft" now improves the ratings instead of making them worse,
   the national taste counts for the ingredients that the city information shows, ingredients taken back no longer count for a
-  recipe, and a changed recipe changes the rating of the menu at once, not only after the next change of the price.
+  recipe, and a changed recipe changes the rating of the menu at once, not only after the next change of the price. A floor that
+  was bought is still there after loading, and guests notice it. Floors bought before have to be bought again.
 - **Mod-kit:** a smaller, clearer window with three groups of options
 - **Mod-kit:** while the game runs, the buttons *Spielen* and *Mod entfernen* are disabled
 - **Map editor:** the key P picks up the object under the mouse to place more of it

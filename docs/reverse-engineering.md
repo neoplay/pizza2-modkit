@@ -159,14 +159,19 @@ the average number on duty in the hours the restaurant is open. A manager adds o
 
 **Furniture** (`sub_406760`) is (3 * min(style, arrangement + care) + music) / 4, minus 10 for each recent attack (0x187c).
 
-- Style (0x17dc): (9 * fit + 8) / 5. The fit is the average of `EINFACH`, `MODERN`, `RUSTIKAL` and `EDEL` in the file of the city by
+- Style (0x17dc): (9 * fit + floor + walls) / 5, with the numbers of the styles: 0 plain, 1 rustic, 2 modern, 3 noble, 4 bare. The fit is the average of `EINFACH`, `MODERN`, `RUSTIKAL` and `EDEL` in the file of the city by
   the share of each style, so 55 are enough for the full value.
+- **A mistake of the game**: floor (0x19fc), its colour (0x1a00) and walls (0x1a04) are 4, 0 and 4 in a new restaurant. When the
+  player buys a floor, `sub_40c170` only draws it. So it is gone after loading, and the points for the bare floor stay lost. Walls
+  (`sub_40c230`) are stored, and so are the floors of the opponents (`0x436be2`). `remember_floors` in `src/patch.c` corrects this.
 - Care: (quality - wish) / 8, and half of what the condition is below the wish. Quality only counts chairs, tables, extras and
   decoration.
 - Music (0x181c): the average of the taste in the file (`SCHLAGER` to `RADIO`, 0 without music) and the extras: aquarium, piano,
   television, computer, arcade machine, billiards, pinball. Yuppies, rich and seniors want one at most (100, 70 for two, 30 for
   three, 0 for more), the others two or more (100, 70 for one, 30 for none).
-- Arrangement (0x17fc, `0x406930`) is the average of two halves, minus points for long rows of chairs or tables. In the first half
+- Arrangement (0x17fc, `0x406930`) is the average of two halves, minus the points at 0x1878 (`sub_407820`). They
+  begin with 0 and grow with long rows of chairs or tables, few tables and chairs, cold rooms, attacks and a bare floor (factor 0.77,
+  so 23 points if there is nothing else). In the first half
   each of matching chairs and tables, a single style, an even distribution and the share of decoration loses 3 points for each
   percent below the wish. The second one is how full the room is (6 points for each percent away from the wish), space around
   the chairs (all or nothing) and the chairs per table (50 for one too many, nothing for more).
