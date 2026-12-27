@@ -131,6 +131,14 @@ static void update_title(void) {
     SetWindowTextW(window, title);
 }
 
+/* Moving the mouse asks for the same text again and again, and showing it takes time. */
+static void set_status(int part, const wchar_t* text) {
+    static wchar_t shown[3][300];
+    if (wcscmp(shown[part], text) == 0) return;
+    wcscpy(shown[part], text);
+    SendMessageW(status, SB_SETTEXTW, (WPARAM)part, (LPARAM)text);
+}
+
 static void update_status(void) {
     wchar_t text[300], name[NAME_SIZE];
     if (canvas.brush != NO_OBJECT) {
@@ -143,7 +151,7 @@ static void update_status(void) {
                      : canvas.ground.copying         ? ED_HINT_COPY
                                                      : ED_HINT_GROUND);
     }
-    SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)text);
+    set_status(0, text);
     *text = 0;
     const int cell = scene.other_ground ? -1 : canvas_cell_under_mouse(&canvas);
     if (cell >= 0) {
@@ -160,13 +168,13 @@ static void update_status(void) {
             format_path(text, 300, ED_STATUS_OVERLAP, name);
         }
     }
-    SendMessageW(status, SB_SETTEXTW, 1, (LPARAM)text);
+    set_status(1, text);
     *text = 0;
     const int selected = canvas_edits_paths(&canvas) ? canvas.path.selected_count : canvas.selected_count;
     int columns, rows;
     if (selected) format_path(text, 300, ED_STATUS_SELECTED, selected);
     if (canvas.document && ground_area_size(&canvas, &columns, &rows)) format_path(text, 300, ED_STATUS_SIZE, columns, rows);
-    SendMessageW(status, SB_SETTEXTW, 2, (LPARAM)text);
+    set_status(2, text);
 }
 
 static void update_checks(void) {
@@ -409,7 +417,7 @@ static bool save_level(bool keep_previous) {
     autosave_remove(kit_dir, document.id);
     update_title();
     format_path(text, 80, ED_STATUS_SAVED, document.id);
-    SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)text);
+    set_status(0, text);
     return true;
 }
 
@@ -450,7 +458,7 @@ static void recover_changes(void) {
 
 static void protect_changes(void) {
     if (canvas.document && canvas.drag == DRAG_NONE && !autosave_write(&document, &assets, kit_dir))
-        SendMessageW(status, SB_SETTEXTW, 0, (LPARAM)ED_AUTOSAVE_FAILED);
+        set_status(0, ED_AUTOSAVE_FAILED);
 }
 
 static void open_level(const char* id) {
@@ -523,6 +531,8 @@ static void start_modkit(void) {
 
 /* ---- overview ---- */
 
+static Scaled small_scene;
+
 static LRESULT CALLBACK overview_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
     RECT client;
     GetClientRect(handle, &client);
@@ -533,9 +543,9 @@ static LRESULT CALLBACK overview_proc(HWND handle, UINT message, WPARAM wparam, 
             PAINTSTRUCT paint;
             HDC dc = BeginPaint(handle, &paint);
             if (canvas.document) {
-                SetStretchBltMode(dc, HALFTONE);
-                SetBrushOrgEx(dc, 0, 0, NULL);
-                StretchBlt(dc, 0, 0, client.right, client.bottom, scene.dc, 0, 0, GROUND_WIDTH, GROUND_HEIGHT, SRCCOPY);
+                if (client.right > 0 && client.bottom > 0 &&
+                    scaled_update(&small_scene, &scene, client.right, client.bottom, NULL))
+                    BitBlt(dc, 0, 0, client.right, client.bottom, small_scene.dc, 0, 0, SRCCOPY);
                 const RECT visible = canvas_visible_area(&canvas);
                 HGDIOBJ old_brush = SelectObject(dc, GetStockObject(NULL_BRUSH));
                 HPEN pen = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
@@ -1463,13 +1473,46 @@ static bool check_city(const char* city) {
     return ok;
 }
 
+/* A copy that followed the changes looks like a new one. */
+static bool check_scaled(void) {
+    const RECT changed[] = {{250, 250, 262, 262}, {1000, 700, 1301, 1025}, {4000, 2000, 4096, 2048}, {0, 0, 1, 1}};
+    static const double zooms[] = {0.0757, 0.25, 0.35, 0.5, 0.7};
+    bool ok = true;
+    for (size_t z = 0; ok && z < sizeof zooms / sizeof *zooms; z++) {
+        const int width = (int)(GROUND_WIDTH * zooms[z] + 0.5), height = (int)(GROUND_HEIGHT * zooms[z] + 0.5);
+        Scaled kept, fresh;
+        memset(&kept, 0, sizeof kept);
+        memset(&fresh, 0, sizeof fresh);
+        Map empty; /* only the ground is drawn */
+        memset(&empty, 0, sizeof empty);
+        scene.show_objects = false;
+        for (int i = 0; i < GROUND_WIDTH * GROUND_HEIGHT; i++) scene.ground[i] = 0xffffffu;
+        scene_draw(&scene, &empty, &assets, NULL);
+        ok = scaled_update(&kept, &scene, width, height, NULL);
+        for (int i = 0; ok && i < width * height; i++) ok = kept.pixels[i] == 0xffffffffu; /* the weights add up */
+        for (size_t c = 0; ok && c < sizeof changed / sizeof *changed; c++) {
+            for (int y = changed[c].top; y < changed[c].bottom; y++)
+                for (int x = changed[c].left; x < changed[c].right; x++)
+                    scene.ground[y * GROUND_WIDTH + x] = (uint32_t)(x * 2654435761u ^ y * 40503u) & 0xffffff;
+            scene_draw(&scene, &empty, &assets, &changed[c]);
+            ok = scaled_update(&kept, &scene, width, height, &changed[c]);
+        }
+        ok = ok && scaled_update(&fresh, &scene, width, height, NULL) &&
+             memcmp(fresh.pixels, kept.pixels, (size_t)(width * height) * sizeof *kept.pixels) == 0;
+        scaled_destroy(&kept);
+        scaled_destroy(&fresh);
+    }
+    scene.show_objects = true;
+    return ok;
+}
+
 static int check_all_cities(void) {
     create_window(GetModuleHandleW(NULL)); /* stays hidden; made before the assets are there, as in run_window */
     if (!assets_open(&assets, game_dir) || !scene_create(&scene)) return 1;
     palette.assets = &assets;
     UsualRange usual;
     int failures = !measure_cities(&assets, game_dir, &usual) + !check_settings() + !check_categories() + !check_names() +
-                   !check_versions() + !check_palette();
+                   !check_versions() + !check_palette() + !check_scaled();
     /* the cities themselves show that every required kind is usual, and that suppliers are five */
     for (int kind = 0; failures == 0 && kind < REQUIRED_KINDS; kind++) failures += usual.least[kind] < 1;
     if (failures == 0) failures += usual.lowest[KIND_SUPPLIER] != 5 || usual.highest[KIND_SUPPLIER] != 5;

@@ -6,6 +6,7 @@
 #include "document.h"
 #include "ground_tool.h"
 #include "path_tool.h"
+#include "scaled.h"
 #include "scene.h"
 
 #define SELECTION_COLOUR RGB(0, 200, 255)
@@ -20,6 +21,9 @@ typedef struct Canvas {
     Document* document; /* NULL while no level is open */
     Assets* assets;
     Scene* scene;
+    Scaled scaled; /* the scene in the size of the view, if that is smaller */
+    HDC buffer;    /* the window is painted here first */
+    SIZE buffer_size;
     bool layers[LAYER_COUNT];
     bool flat_objects, flat_paths; /* show footprints only: with the tool for objects, and with the others */
     Tool tool;

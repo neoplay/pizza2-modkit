@@ -577,7 +577,9 @@ static void draw_network(const Canvas* canvas, HDC dc, int which) {
     HGDIOBJ old = use_pen(dc, 2, NETWORK_COLOURS[which]);
     HBRUSH brush = CreateSolidBrush(NETWORK_COLOURS[which]);
     HGDIOBJ old_brush = SelectObject(dc, brush);
-    const int radius = canvas->zoom >= 0.7 ? 4 : 2;
+    const int radius = canvas->zoom >= 0.7 ? 4 : 2, border = 10;
+    RECT client;
+    GetClientRect(canvas->window, &client);
     for (int i = 0; i < network->count; i++) {
         const Node* node = &network->nodes[i];
         const POINT from = canvas_to_window(canvas, node->x - map->ground_x, node->y - map->ground_y);
@@ -585,10 +587,15 @@ static void draw_network(const Canvas* canvas, HDC dc, int which) {
             if (node->links[k] < 0) continue;
             const Node* next = &network->nodes[node->links[k]];
             const POINT to = canvas_to_window(canvas, next->x - map->ground_x, next->y - map->ground_y);
+            if (max(from.x, to.x) < -border || min(from.x, to.x) > client.right + border || max(from.y, to.y) < -border ||
+                min(from.y, to.y) > client.bottom + border)
+                continue;
             MoveToEx(dc, from.x, from.y, NULL);
             LineTo(dc, to.x, to.y);
             if (which == CAR_LANES) canvas_draw_arrow(dc, from, to);
         }
+        if (from.x < -border || from.x > client.right + border || from.y < -border || from.y > client.bottom + border)
+            continue;
         Ellipse(dc, from.x - radius, from.y - radius, from.x + radius, from.y + radius);
     }
     SelectObject(dc, old_brush);
@@ -662,31 +669,47 @@ static void draw_overlays(const Canvas* canvas, HDC dc) {
     }
 }
 
+static void draw_scene(Canvas* canvas, HDC dc) {
+    const RECT all = {0, 0, GROUND_WIDTH, GROUND_HEIGHT};
+    RECT part = canvas_visible_area(canvas);
+    part.right += 2, part.bottom += 2;
+    if (!IntersectRect(&part, &part, &all)) return;
+    if (canvas->zoom < 1) {
+        const int width = (int)(GROUND_WIDTH * canvas->zoom + 0.5), height = (int)(GROUND_HEIGHT * canvas->zoom + 0.5);
+        const POINT corner = canvas_to_window(canvas, 0, 0);
+        if (scaled_update(&canvas->scaled, canvas->scene, width, height, &part)) {
+            BitBlt(dc, corner.x, corner.y, width, height, canvas->scaled.dc, 0, 0, SRCCOPY);
+            return;
+        }
+    }
+    const POINT a = canvas_to_window(canvas, part.left, part.top), b = canvas_to_window(canvas, part.right, part.bottom);
+    SetStretchBltMode(dc, COLORONCOLOR);
+    StretchBlt(dc, a.x, a.y, b.x - a.x, b.y - a.y, canvas->scene->dc, part.left, part.top, part.right - part.left,
+               part.bottom - part.top, SRCCOPY);
+}
+
+/* Keeps the picture behind the window, because making one takes time. */
+static HDC paint_buffer(Canvas* canvas, HDC window_dc, SIZE size) {
+    if (canvas->buffer && canvas->buffer_size.cx == size.cx && canvas->buffer_size.cy == size.cy) return canvas->buffer;
+    if (!canvas->buffer) canvas->buffer = CreateCompatibleDC(window_dc);
+    HGDIOBJ old = SelectObject(canvas->buffer, CreateCompatibleBitmap(window_dc, size.cx, size.cy));
+    DeleteObject(old); /* the one that comes with a new DC stays, it cannot be deleted */
+    canvas->buffer_size = size;
+    return canvas->buffer;
+}
+
 static void paint(Canvas* canvas) {
     PAINTSTRUCT paint;
     RECT client;
     HDC window_dc = BeginPaint(canvas->window, &paint);
     GetClientRect(canvas->window, &client);
-    HDC dc = CreateCompatibleDC(window_dc);
-    HBITMAP bitmap = CreateCompatibleBitmap(window_dc, max(1, client.right), max(1, client.bottom));
-    HGDIOBJ old = SelectObject(dc, bitmap);
+    HDC dc = paint_buffer(canvas, window_dc, (SIZE){max(1, client.right), max(1, client.bottom)});
     FillRect(dc, &client, GetSysColorBrush(COLOR_APPWORKSPACE));
     if (canvas->document) {
-        const RECT all = {0, 0, GROUND_WIDTH, GROUND_HEIGHT};
-        RECT part = canvas_visible_area(canvas);
-        part.right += 2, part.bottom += 2;
-        IntersectRect(&part, &part, &all);
-        const POINT a = canvas_to_window(canvas, part.left, part.top), b = canvas_to_window(canvas, part.right, part.bottom);
-        SetStretchBltMode(dc, canvas->zoom < 1 ? HALFTONE : COLORONCOLOR);
-        SetBrushOrgEx(dc, 0, 0, NULL);
-        StretchBlt(dc, a.x, a.y, b.x - a.x, b.y - a.y, canvas->scene->dc, part.left, part.top, part.right - part.left,
-                   part.bottom - part.top, SRCCOPY);
+        draw_scene(canvas, dc);
         draw_overlays(canvas, dc);
     }
     BitBlt(window_dc, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
-    SelectObject(dc, old);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
     EndPaint(canvas->window, &paint);
 }
 

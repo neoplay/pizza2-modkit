@@ -5,6 +5,9 @@
 #include "assets.h"
 #include "map.h"
 
+/* Changes are counted for each tile, so that copies know what is out of date. */
+enum { SCENE_TILE = 256, SCENE_TILES_X = GROUND_WIDTH / SCENE_TILE, SCENE_TILES_Y = GROUND_HEIGHT / SCENE_TILE };
+
 typedef struct {
     uint32_t* ground; /* pixels of the ground picture */
     HDC dc;           /* the finished picture */
@@ -13,6 +16,7 @@ typedef struct {
     bool show_ground, show_objects;
     const uint32_t* other_ground; /* shown instead of ground and objects, or NULL */
     bool flat;                    /* footprints instead of the objects */
+    uint32_t changes[SCENE_TILES_Y][SCENE_TILES_X];
 } Scene;
 
 bool scene_create(Scene* scene);

@@ -142,6 +142,9 @@ void scene_draw(Scene* scene, const Map* map, Assets* assets, const RECT* area) 
     const RECT everything = {0, 0, GROUND_WIDTH, GROUND_HEIGHT};
     RECT clip = everything;
     if (area && !IntersectRect(&clip, area, &everything)) return;
+    for (int row = clip.top / SCENE_TILE; row <= (clip.bottom - 1) / SCENE_TILE; row++)
+        for (int column = clip.left / SCENE_TILE; column <= (clip.right - 1) / SCENE_TILE; column++)
+            scene->changes[row][column]++;
     GdiFlush();
     for (int y = clip.top; y < clip.bottom; y++) {
         const int start = y * GROUND_WIDTH + clip.left, length = clip.right - clip.left;

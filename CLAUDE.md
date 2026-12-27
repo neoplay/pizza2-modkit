@@ -64,7 +64,7 @@ For a crash report from a user see "Crash reports" in `docs/reverse-engineering.
 report names the commit instead of `-dirty`.
 The map editor (`src/editor`) is a second program in the same folder. It edits objects, footpaths, car lanes, zebra
 crossings and the ground picture. `map.c` is the model and file format, `document.c` the
-level with its undo history, `scene.c` the drawing, `canvas.c` the interaction,
+level with its undo history, `scene.c` the drawing, `scaled.c` the smaller copies of it that are kept so that moving the view is fast, `canvas.c` the interaction,
 `network.c` and `path_tool.c` the path networks, `check.c` what the game cannot cope with,
 `surface.c`, `ground.c` and `ground_tool.c` the ground. `levels/<id>.sfc` lists the surfaces of an own ground picture.
 `preview.c` makes the small map, `levels/<id>.spr`. `composites.c` knows
