@@ -58,6 +58,10 @@ mouse on an option to read what it does. The user interface is in German, like t
 
 ## Building your own city
 
+<p align="center">
+  <img src="docs/images/mapeditor.jpg" width="800" alt="The map editor with a view of Berlin, the Brandenburg Gate selected, and the list of buildings on the right">
+</p>
+
 Click **Mapeditor** in the mod-kit, take one of the original cities as a template and change it, or start from scratch.
 The editor reminds you of what a working level needs, from streets to suppliers, and keeps backups of your work. The
 next click on **Spielen** brings the level into the game.

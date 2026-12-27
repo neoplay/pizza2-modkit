@@ -26,8 +26,8 @@ or start the workflow by hand on GitHub ("Actions", "Release", "Run workflow"). 
 - `README.de.md` is the German version of `README.md` for the players. Change both together; the part for developers is
   only in English.
 - The README stays general: highlights in a few words, no descriptions of individual options (those are tooltips).
-- No pictures with artwork of the game anywhere in the repository, also not of the map editor or the game itself. The owner
-  wants to avoid copyright problems.
+- Pictures in `docs/images` show the artwork of the game only where the owner of the repository asked for it (the map
+  editor in the README). Ask before adding another one.
 - Never modify `pizza2.exe` or the PAK archives. Every file written to the game folder must go through
   the payload and manifest (`src/payload.c`, `src/install.c`), so removal restores the folder exactly.
 - Every patch verifies the original bytes first and fails without writing anything.
