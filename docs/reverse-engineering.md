@@ -121,6 +121,48 @@ then to the shortcuts, and at its end (`0x474477`) to the window. `modkit_speed.
 Tested at 1, 2, 4 and 8 times the speed with the clock of the game. [pc2fix](https://github.com/mallgrab/pc2fix), for the
 American version of the game, had the idea and showed where to look.
 
+## Computer opponents
+
+The thread `sub_431c20` gives one of six companies a turn every 100 ms, whatever the time in the game is. The manager (game +
+0x90) has 0x168 bytes for each company: 0x40 number, 0x48 hour of the next attack, 0x54 hour it wakes up, 0x70 company, from 0x74
+on ten plans (target, tries, plan), 0x114 whether the computer plays it, 0x128 threshold for police, 0x130 anger, 0x134 money.
+
+A turn takes a plan (`sub_43ba60`) and carries it out (`sub_43c260`). If there is none, it goes down this tree and picks by weight
+(`sub_43be70`). The names are those in the program (`sub_43c120`), which has a text for each plan.
+
+| Plan | Weight | Plans below it |
+|---|---|---|
+| 3 komplette KI | | 4 Filiale (80), 15 Syndikat (20), 18 Umfeld anpassen (10) |
+| 4 Filiale | 80 | 5 neue Filiale kaufen (20), 6 Filiale optimieren (20 per branch), 14 Filiale abstoßen (5 per branch) |
+| 6 Filiale optimieren | | 8 Einrichtung (100 if needed), 11 Filialen überprüfen (40), 9 Manager (20), 10 Rezepte (200 if needed), 12 Lager (20, or 200 if one is missing), 13 Wachen (20) |
+| 15 Syndikat | 20 | 17 Gangster verwalten (50), 16 Ärgern (50) |
+| 18 Umfeld anpassen | 10 | 19 Werbung, 20 Sicherheit, 21 Bürgermeister, 22 headquarters, 23 Erpressungen (30 each) |
+
+- Anger goes from 0 to 100. It rises by 5 when vermin is put into a branch or a similar attack hits, by 25 for a kidnapped
+  employee and falls by 3 for each own attack, by 20 for a bomb. `sub_4381b0` attacks every (100 - anger) / 2 + 1 hours.
+- The headquarters decide which attacks there are, one of the levels up to the own one is picked at random: 1 lure staff away,
+  2 punks, 3 and 4 vermin, 4 also gangsters and protection money, 5 kill the best cook or waiter, 6 bombs. Victims are picked by
+  the number of their branches + 2, never those who pay protection money.
+- No new branch while two of the existing ones do badly (one is enough for companies with two or three), and never more than 20.
+
+`0x58134c` is the difficulty, 0 (Tellerwäscher) to 10 (Pate) in free play. In the campaign the reader of the settings (`0x418f78`) turns the percentage of the
+city into value * 11 / 100, so 100 % is 11. It changes nothing else than this:
+
+| Address | Effect |
+|---|---|
+| `0x42d560` | money of the player in free play: 1,000,000, 500,000, 200,000, 100,000, 75,000, 50,000, 40,000, 30,000, 25,000, 22,000, 20,000. Opponents always get 50,000 (`0x42224c`), the campaign uses `STARTGELD`. Both times the percentage of the setup screen |
+| `0x43abd0` | opponents sleep for the first 10 - difficulty hours |
+| `0x429240` | price that citizens find right: (11 - difficulty) / 2 dollars more, for all companies |
+| `0x4389d7`, `0x438ac1` | punks are not sent to a branch with two guards if random(0..10) < difficulty (one guard for graffiti) |
+| `0x438d36` | guards of each branch: difficulty * profit / 20,000 + 1, at most anger / 40 + 1 |
+| `0x4398ce` | protection money is refused by those who own more than (20 - difficulty) / 10 times as much as the blackmailer |
+| `0x431aaa` | threshold for police: random(6..9 * difficulty). A station is bought if threshold * (stations + 1) < anger |
+| `0x422642` | position of the player when the first recipes are made |
+
+`BESONDERHEIT` 4, 6 and 9 (Paris, Moscow, New York) set threshold and anger in the campaign to 30/20, 60/40 and 90/90, and keep the
+anger there. Seen in the running game: names, money, sleeping time and threshold at difficulty 0 and 10. The rest is from the code;
+[openpizza2](https://github.com/zgredex/openpizza2) helped to find the places.
+
 ## Training the staff
 
 A person has 0x828 bytes. The staff of a branch is the list at offset 0x1500 of the branch, the branches are the list at 0x148 of
