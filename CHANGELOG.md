@@ -11,6 +11,7 @@
   the national taste counts for the ingredients that the city information shows, ingredients taken back no longer count for a
   recipe, and a changed recipe changes the rating of the menu at once, not only after the next change of the price.
 - **Mod-kit:** a smaller, clearer window with three groups of options
+- **Mod-kit:** while the game runs, the buttons *Spielen* and *Mod entfernen* are disabled
 - **Map editor:** the key P picks up the object under the mouse to place more of it
 - **Map editor:** moving the map is much smoother, above all in a large window
 - **Map editor:** the national taste for cheese, meat, fish and fruit had the wrong names

@@ -52,6 +52,8 @@ static HWND play_button, editor_button, remove_button;
 static HWND game_controls[24]; /* only shown with a usable game */
 static int game_control_count;
 static GameStatus status;
+static bool running; /* the game */
+enum { CHECK_GAME_MS = 1000 };
 static HFONT font, bold_font;
 static int dpi = 96;
 
@@ -150,18 +152,24 @@ static const wchar_t* status_message(GameStatus current) {
     return texts[current];
 }
 
-/* Offers only what is possible: nothing without a usable game, removing only with the mod. */
+/* Offers only what is possible: nothing without a usable game, removing only with the mod, and neither playing nor removing
+   while the game runs. */
 static void update_state(void) {
     GetWindowTextW(game_dir_edit, game_dir, PATH_CAP);
     trim_path(game_dir);
     status = game_status(game_dir);
+    running = game_running();
     const bool usable = status >= GAME_ORIGINAL, modded = status == GAME_MODDED;
     const bool complete = modded && !is_outdated();
-    SetWindowTextW(status_text, usable && !complete && !may_write(game_dir) ? UI_NO_RIGHTS
-                                : modded && !complete                       ? UI_OUTDATED
-                                                                            : status_message(status));
-    if (GetFocus() == remove_button && !modded) SetFocus(play_button);
-    EnableWindow(remove_button, modded);
+    SetWindowTextW(status_text, usable && running                             ? UI_RUNNING
+                                : usable && !complete && !may_write(game_dir) ? UI_NO_RIGHTS
+                                : modded && !complete                         ? UI_OUTDATED
+                                                                              : status_message(status));
+    const bool may_remove = modded && !running;
+    if ((GetFocus() == remove_button && !may_remove) || (GetFocus() == play_button && running))
+        SetFocus(running ? editor_button : play_button);
+    EnableWindow(play_button, !running);
+    EnableWindow(remove_button, may_remove);
     for (int i = 0; i < game_control_count; i++) ShowWindow(game_controls[i], usable ? SW_SHOW : SW_HIDE);
 
     RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(usable ? FULL_HEIGHT : SMALL_HEIGHT)}, now;
@@ -203,6 +211,7 @@ static bool ensure_rights(void) {
 /* Installs first if anything is missing or has changed. */
 static void play(void) {
     log_clear();
+    if (game_running()) return; /* started a moment ago, the button is about to be disabled */
     if ((status != GAME_MODDED || is_outdated()) && !(ensure_rights() && install_from_window())) return;
     if (launch_game()) log_line(MSG_LAUNCHED);
 }
@@ -267,6 +276,9 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
         case WM_ACTIVATE: /* levels may have been changed with the map editor */
             if (LOWORD(wparam) != WA_INACTIVE && play_button) update_state();
             break;
+        case WM_TIMER: /* the game has started or ended */
+            if (game_running() != running) update_state();
+            return 0;
         case WM_CTLCOLORSTATIC:
             SetBkMode((HDC)wparam, TRANSPARENT);
             return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
@@ -388,6 +400,7 @@ static int run_window(HINSTANCE instance) {
     window = CreateWindowExW(WS_EX_CONTROLPARENT, class_info.lpszClassName, UI_TITLE, style, CW_USEDEFAULT, CW_USEDEFAULT,
                              area.right - area.left, area.bottom - area.top, NULL, NULL, instance, NULL);
     create_controls();
+    SetTimer(window, 1, CHECK_GAME_MS, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
 
     MSG message;

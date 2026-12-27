@@ -1,6 +1,7 @@
 #include "status.h"
 
 #include <string.h>
+#include <tlhelp32.h>
 
 #include "game_dir.h"
 #include "install.h"
@@ -29,6 +30,17 @@ GameStatus game_status(const wchar_t* game_dir) {
         if (!file_exists(path)) return GAME_INCOMPLETE;
     }
     return is_mod_installed(game_dir) ? GAME_MODDED : GAME_ORIGINAL;
+}
+
+bool game_running(void) {
+    PROCESSENTRY32W process = {.dwSize = sizeof process};
+    const HANDLE processes = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (processes == INVALID_HANDLE_VALUE) return false;
+    bool running = false;
+    for (BOOL more = Process32FirstW(processes, &process); more && !running; more = Process32NextW(processes, &process))
+        running = _wcsicmp(process.szExeFile, MOD_EXE) == 0 || _wcsicmp(process.szExeFile, L"pizza2.exe") == 0;
+    CloseHandle(processes);
+    return running;
 }
 
 /* ---- fingerprint ---- */

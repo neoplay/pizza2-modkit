@@ -15,6 +15,9 @@ typedef enum {
 
 GameStatus game_status(const wchar_t* game_dir);
 
+/* Whether the game runs, with or without the mod, from whatever folder. */
+bool game_running(void);
+
 /* Changes with everything the user can change between two installations: options, levels, and the mod-kit itself. */
 uint64_t setup_fingerprint(const wchar_t* kit_dir, const Options* options);
 
