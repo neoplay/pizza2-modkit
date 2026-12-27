@@ -5,6 +5,7 @@
 
 #include "../level.h"
 #include "../messages.h"
+#include "../theme.h"
 #include "dialog.h"
 #include "document.h"
 #include "preview.h"
@@ -40,7 +41,7 @@ static void load_picture(void) {
 static void draw_picture(HDC dc) {
     RECT place = dialog.picture;
     if (!dialog.has_picture) {
-        FillRect(dc, &place, GetSysColorBrush(COLOR_BTNFACE));
+        FillRect(dc, &place, theme_brush(THEME_CARD));
         HGDIOBJ old = SelectObject(dc, (HFONT)SendMessageW(dialog.list, WM_GETFONT, 0, 0));
         SetBkMode(dc, TRANSPARENT);
         DrawTextW(dc, ED_VERSION_NO_PICTURE, -1, &place, DT_SINGLELINE | DT_CENTER | DT_VCENTER);

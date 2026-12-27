@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../messages.h"
+#include "../theme.h"
 
 typedef enum { GOOD, REMARK, LACK, SEVERE, HEADING } Rating;
 
@@ -190,7 +191,7 @@ static LRESULT draw(NMLVCUSTOMDRAW* info) {
     const Rating rating = report.rows[row].rating;
     if (info->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
         if (rating != HEADING) return CDRF_NOTIFYSUBITEMDRAW;
-        info->clrTextBk = GetSysColor(COLOR_BTNFACE);
+        info->clrTextBk = theme_colour(THEME_BACK);
         return CDRF_NEWFONT;
     }
     info->clrText = info->iSubItem == COLUMN_RATING ? colours[rating] : GetSysColor(COLOR_WINDOWTEXT);
@@ -213,8 +214,7 @@ static LRESULT CALLBACK report_proc(HWND window, UINT message, WPARAM wparam, LP
             return 0;
         }
         case WM_CTLCOLORSTATIC:
-            SetBkMode((HDC)wparam, TRANSPARENT);
-            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+            return theme_label((HDC)wparam, THEME_TEXT, THEME_BACK);
         case WM_DESTROY:
             report.window = report.list = NULL;
             return 0;
@@ -252,7 +252,8 @@ void report_open(HWND owner, HFONT font, int dpi, const UsualRange* usual) {
         memset(&info, 0, sizeof info);
         info.lpfnWndProc = report_proc;
         info.lpszClassName = L"Pizza2Report";
-        info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+        info.hbrBackground = theme_brush(THEME_BACK);
+        info.hIcon = theme_icon(GetSystemMetrics(SM_CXICON));
         info.hCursor = LoadCursor(NULL, IDC_ARROW);
         registered = RegisterClassW(&info) != 0;
     }

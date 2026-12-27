@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../messages.h"
+#include "../theme.h"
 #include "canvas.h"
 #include "categories.h"
 #include "composites.h"
@@ -130,7 +131,12 @@ void palette_reveal(Palette* palette, int object) {
 
 void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
     const bool selected = item->itemState & ODS_SELECTED;
-    FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+    FillRect(item->hDC, &item->rcItem, theme_brush(selected ? THEME_CHOSEN : THEME_CARD));
+    if (selected) {
+        RECT mark = item->rcItem;
+        mark.right = mark.left + max(3, palette->item_height / 18);
+        FillRect(item->hDC, &mark, theme_brush(THEME_ACCENT));
+    }
     if (item->itemID == (UINT)-1) return;
     const int object = (int)item->itemData, box = palette->item_height - 6;
     const Sprite* sprite = assets_picture(palette->assets, object);
@@ -161,11 +167,11 @@ void palette_draw_item(const Palette* palette, const DRAWITEMSTRUCT* item) {
     DrawTextW(item->hDC, title, -1, &title_size, DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
     const int title_height = title_size.bottom - title_size.top, name_height = name_size.bottom - name_size.top;
     text.top += max(0, (item->rcItem.bottom - item->rcItem.top - title_height - name_height) / 2);
-    SetTextColor(item->hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+    SetTextColor(item->hDC, theme_colour(THEME_TEXT));
     DrawTextW(item->hDC, title, -1, &text, DT_WORDBREAK | DT_NOPREFIX);
     text.top += title_height;
     SelectObject(item->hDC, palette->small_font);
-    if (!selected) SetTextColor(item->hDC, RGB(100, 100, 100));
+    SetTextColor(item->hDC, theme_colour(THEME_FAINT));
     DrawTextW(item->hDC, name, -1, &text, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     SelectObject(item->hDC, old_font);
 }

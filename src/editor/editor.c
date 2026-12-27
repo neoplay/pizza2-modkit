@@ -10,6 +10,7 @@
 #include "../game_dir.h"
 #include "../level.h"
 #include "../messages.h"
+#include "../theme.h"
 #include "autosave.h"
 #include "backup.h"
 #include "canvas.h"
@@ -85,7 +86,7 @@ enum {
     CMD_ZOOM_OUT,
     CMD_LEVEL = 1000 /* one per level */
 };
-enum { MAX_LEVELS = 200, PANEL_WIDTH = 260 };
+enum { MAX_LEVELS = 200, PANEL_WIDTH = 260, PANEL_LINE = 3 };
 #define MODKIT_EXE L"Pizza2-Modkit.exe"
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
@@ -582,7 +583,8 @@ static void layout(void) {
     const int x = client.right - panel + gap, width = panel - 2 * gap, row = scaled(26), map_height = width / 2;
     const int parts[] = {client.right - scaled(520), client.right - scaled(120), -1};
     SendMessageW(status, SB_SETPARTS, 3, (LPARAM)parts);
-    MoveWindow(canvas.window, 0, 0, client.right - panel, height, TRUE);
+    MoveWindow(canvas.window, 0, 0, client.right - panel - scaled(PANEL_LINE), height, TRUE);
+    InvalidateRect(window, &(RECT){client.right - panel - scaled(PANEL_LINE), 0, client.right, height}, TRUE);
     MoveWindow(overview, x, gap, width, map_height, TRUE);
     int y = map_height + 2 * gap;
     const int button_width = (width - gap) / 2;
@@ -804,6 +806,25 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
             if (wparam == TIMER_CHECK) find_problems();
             if (wparam == TIMER_AUTOSAVE) protect_changes();
             return 0;
+        case WM_CTLCOLORSTATIC: {
+            const bool severe = problem_count > 0 && problem_is_severe(&problems[0]);
+            const ThemeColour colour = (HWND)lparam != problem_title ? THEME_TEXT
+                                       : severe                      ? THEME_BAD
+                                       : problem_count > 0           ? THEME_TEXT
+                                                                     : THEME_GOOD;
+            return theme_label((HDC)wparam, colour, THEME_BACK);
+        }
+        case WM_PAINT: { /* a line between the map and the panel */
+            PAINTSTRUCT paint;
+            RECT line;
+            HDC dc = BeginPaint(handle, &paint);
+            GetClientRect(handle, &line);
+            line.right -= scaled(PANEL_WIDTH);
+            line.left = line.right - scaled(PANEL_LINE);
+            FillRect(dc, &line, theme_brush(THEME_ACCENT));
+            EndPaint(handle, &paint);
+            return 0;
+        }
         case WM_DRAWITEM:
             palette_draw_item(&palette, (const DRAWITEMSTRUCT*)lparam);
             return TRUE;
@@ -886,8 +907,8 @@ static void create_window(HINSTANCE instance) {
     RegisterClassW(&info);
     info.lpfnWndProc = window_proc;
     info.lpszClassName = EDITOR_CLASS;
-    info.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-    info.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    info.hbrBackground = theme_brush(THEME_BACK);
+    info.hIcon = theme_icon(GetSystemMetrics(SM_CXICON));
     RegisterClassW(&info);
     canvas_register(instance);
 
@@ -909,11 +930,13 @@ static void create_window(HINSTANCE instance) {
         tool_buttons[i] = CreateWindowExW(0, L"BUTTON", TOOL_NAMES[i], WS_CHILD | WS_VISIBLE | BS_RADIOBUTTON | BS_PUSHLIKE,
                                           0, 0, 10, 10, window, (HMENU)(INT_PTR)(CMD_TOOL + i), instance, NULL);
         SendMessageW(tool_buttons[i], WM_SETFONT, (WPARAM)font, TRUE);
+        theme_button(tool_buttons[i], false, THEME_BACK);
     }
     for (int i = 0; i < SURFACE_BUTTONS; i++) {
         surface_buttons[i] = CreateWindowExW(0, L"BUTTON", SURFACES[i].name, WS_CHILD | BS_RADIOBUTTON | BS_PUSHLIKE, 0, 0,
                                              10, 10, window, (HMENU)(INT_PTR)(CMD_SURFACE + i), instance, NULL);
         SendMessageW(surface_buttons[i], WM_SETFONT, (WPARAM)font, TRUE);
+        theme_button(surface_buttons[i], false, THEME_BACK);
     }
     city_box = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 10, 300, window,
                                (HMENU)(INT_PTR)ID_CITY, instance, NULL);
@@ -932,6 +955,7 @@ static void create_window(HINSTANCE instance) {
     report_button = CreateWindowExW(0, L"BUTTON", ED_REPORT_BUTTON, WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, window,
                                     (HMENU)(INT_PTR)ID_REPORT, instance, NULL);
     SendMessageW(report_button, WM_SETFONT, (WPARAM)font, TRUE);
+    theme_button(report_button, false, THEME_BACK);
     SendMessageW(problem_title, WM_SETFONT, (WPARAM)font, TRUE);
     SendMessageW(problem_list, WM_SETFONT, (WPARAM)font, TRUE);
     status = CreateWindowExW(0, STATUSCLASSNAMEW, L"", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,

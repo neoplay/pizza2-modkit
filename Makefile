@@ -16,7 +16,7 @@ PACKAGE := $(BUILD)/Pizza2-Modkit
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/*.c)) $(BUILD)/app.o
 
 # The editor uses these parts of the mod-kit.
-SHARED  := common game_dir level pak sprite tga
+SHARED  := common game_dir level pak sprite tga theme
 EDITOR_OBJECTS := $(patsubst src/editor/%.c,$(BUILD)/editor/%.o,$(wildcard src/editor/*.c)) \
                   $(SHARED:%=$(BUILD)/%.o) $(BUILD)/editor/resources.o
 
@@ -31,7 +31,7 @@ $(EDITOR): $(EDITOR_OBJECTS)
 $(BUILD)/editor/%.o: src/editor/%.c $(wildcard src/editor/*.h) $(wildcard src/*.h) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD)/editor/resources.o: src/editor/editor.rc src/app.manifest | $(BUILD)
+$(BUILD)/editor/resources.o: src/editor/editor.rc src/app.manifest src/pizza.ico | $(BUILD)
 	$(WINDRES) -I src/editor $< $@
 
 $(BUILD)/%.o: src/%.c $(wildcard src/*.h) Makefile | $(BUILD)
@@ -55,7 +55,7 @@ $(TRAINING): src/training/training.c src/messages.h Makefile | $(BUILD)
 $(GUESTS): src/guests/guests.c src/guests/recipe.c src/guests/recipe.h src/messages.h Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -fexec-charset=CP1252 -shared -static -s -Wl,--no-insert-timestamp -o $@ $(filter %.c,$^)
 
-$(BUILD)/app.o: src/app.rc src/app.manifest $(CRASHLOG) $(SPEED) $(TRAINING) $(GUESTS) | $(BUILD)
+$(BUILD)/app.o: src/app.rc src/app.manifest src/pizza.ico $(CRASHLOG) $(SPEED) $(TRAINING) $(GUESTS) | $(BUILD)
 	$(WINDRES) -I src -I $(BUILD) $< $@
 
 $(BUILD):

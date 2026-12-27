@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "../theme.h"
+
 HWND dialog_create(HWND owner, const wchar_t* class_name, const wchar_t* title, WNDPROC proc, int width, int height,
                    int dpi) {
     WNDCLASSW info;
@@ -10,7 +12,7 @@ HWND dialog_create(HWND owner, const wchar_t* class_name, const wchar_t* title, 
         memset(&info, 0, sizeof info);
         info.lpfnWndProc = proc;
         info.lpszClassName = class_name;
-        info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+        info.hbrBackground = theme_brush(THEME_BACK);
         info.hCursor = LoadCursor(NULL, IDC_ARROW);
         RegisterClassW(&info); /* fails harmlessly if it exists */
     }
@@ -32,6 +34,7 @@ HWND dialog_add(HWND window, const wchar_t* class_name, const wchar_t* text, DWO
                                    MulDiv(place.right - place.left, dpi, 96), MulDiv(place.bottom - place.top, dpi, 96),
                                    window, (HMENU)(INT_PTR)id, NULL, NULL);
     SendMessageW(control, WM_SETFONT, (WPARAM)font, TRUE);
+    if (wcscmp(class_name, L"BUTTON") == 0) theme_button(control, id == IDOK, THEME_BACK);
     return control;
 }
 
@@ -50,7 +53,4 @@ void dialog_run(HWND window, HWND owner, HWND focus, const bool* done) {
     SetForegroundWindow(owner);
 }
 
-LRESULT dialog_label_colour(HDC dc) {
-    SetBkMode(dc, TRANSPARENT);
-    return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
-}
+LRESULT dialog_label_colour(HDC dc) { return theme_label(dc, THEME_TEXT, THEME_BACK); }

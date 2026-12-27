@@ -56,6 +56,9 @@ and sound, recorded through a PulseAudio null sink. Still open: longer play sess
 a restaurant and, `recipe.c`, in the pizza designer) are libraries for the game, like
 `src/crashlog`. They check all places they change at run time and change different ones, so each works without the other.
 
+`src/theme.c` holds the colours of both programs and paints their buttons. `src/pizza.ico` is our own drawing; the owner wants no
+artwork of the game in the look of the programs.
+
 `src/status.c` decides what the window of the mod-kit offers: nothing but the folder without a usable game. The game is the German version 1.004 from GOG.
 
 Known gaps: in widescreen the city zoomed out completely has a black strip. Monitors wider than 24:10 get bars, see `MAX_WIDTH`.

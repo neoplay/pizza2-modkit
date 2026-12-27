@@ -11,6 +11,7 @@
 #include "install.h"
 #include "messages.h"
 #include "status.h"
+#include "theme.h"
 
 enum { /* in the order of the Tab key */
        FEATURE_WIDESCREEN,
@@ -26,7 +27,12 @@ enum { /* in the order of the Tab key */
        FEATURE_COUNT
 };
 enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_REMOVE, ID_EDITOR, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 598, SMALL_HEIGHT = 92, FULL_HEIGHT = 356 }; /* without and with a usable game */
+enum {
+    WINDOW_WIDTH = 598,
+    HEADER = 46,
+    SMALL_HEIGHT = 92 + HEADER,
+    FULL_HEIGHT = 362 + HEADER
+}; /* without and with a usable game */
 
 /* Where an option stands: in one of the groups, from top to bottom, or at the lower edge of the window. */
 enum { GROUP_PICTURE, GROUP_KEYS, GROUP_CONTENT, GROUP_COUNT, LOWER_EDGE = GROUP_COUNT };
@@ -54,7 +60,9 @@ static int game_control_count;
 static GameStatus status;
 static bool running; /* the game */
 enum { CHECK_GAME_MS = 1000 };
-static HFONT font, bold_font;
+static HFONT font, bold_font, title_font;
+static RECT cards[GROUP_COUNT]; /* white boxes around the groups of options */
+static HWND card_titles[GROUP_COUNT];
 static int dpi = 96;
 
 static int scaled(int value) { return MulDiv(value, dpi, 96); }
@@ -172,6 +180,8 @@ static void update_state(void) {
     EnableWindow(remove_button, may_remove);
     for (int i = 0; i < game_control_count; i++) ShowWindow(game_controls[i], usable ? SW_SHOW : SW_HIDE);
 
+    InvalidateRect(window, NULL, TRUE);
+
     RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(usable ? FULL_HEIGHT : SMALL_HEIGHT)}, now;
     AdjustWindowRect(&area, (DWORD)GetWindowLongPtrW(window, GWL_STYLE), FALSE);
     GetWindowRect(window, &now);
@@ -268,6 +278,37 @@ static void on_command(int id, int code) {
     update_state();
 }
 
+static void draw_window(HDC dc) {
+    RECT client;
+    GetClientRect(window, &client);
+    RECT header = {0, 0, client.right, scaled(HEADER)}, title = header;
+    FillRect(dc, &header, theme_brush(THEME_HEADER));
+    const int icon_size = scaled(30), icon_left = scaled(16);
+    static HICON icon;
+    if (!icon) icon = theme_icon(icon_size);
+    DrawIconEx(dc, icon_left, (header.bottom - icon_size) / 2, icon, icon_size, icon_size, 0, NULL, DI_NORMAL);
+    title.left = icon_left + icon_size + scaled(10);
+    title.right -= scaled(16);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, theme_colour(THEME_HEADER_TEXT));
+    HGDIOBJ old_font = SelectObject(dc, title_font);
+    DrawTextW(dc, UI_TITLE, -1, &title, DT_SINGLELINE | DT_VCENTER);
+    SelectObject(dc, font);
+    DrawTextW(dc, UI_SUBTITLE, -1, &title, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+    SelectObject(dc, old_font);
+    if (status < GAME_ORIGINAL) return;
+    for (int i = 0; i < GROUP_COUNT; i++)
+        theme_box(dc, cards[i], scaled(5), theme_colour(THEME_CARD), theme_colour(THEME_LINE), theme_colour(THEME_BACK));
+}
+
+/* The labels, and the log, which counts as one because it cannot be edited. */
+static LRESULT label_colour(HDC dc, HWND label) {
+    if (label == log_edit) return theme_label(dc, THEME_TEXT, THEME_CARD);
+    for (int i = 0; i < GROUP_COUNT; i++)
+        if (label == card_titles[i]) return theme_label(dc, THEME_TEXT, THEME_CARD);
+    return theme_label(dc, THEME_TEXT, THEME_BACK);
+}
+
 static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
         case WM_COMMAND:
@@ -280,8 +321,13 @@ static LRESULT CALLBACK window_proc(HWND handle, UINT message, WPARAM wparam, LP
             if (game_running() != running) update_state();
             return 0;
         case WM_CTLCOLORSTATIC:
-            SetBkMode((HDC)wparam, TRANSPARENT);
-            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+            return label_colour((HDC)wparam, (HWND)lparam);
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            draw_window(BeginPaint(handle, &paint));
+            EndPaint(handle, &paint);
+            return 0;
+        }
         case WM_CLOSE:
             save_settings();
             DestroyWindow(handle);
@@ -336,24 +382,31 @@ static void create_controls(void) {
     read_setting(L"game_dir", L"spielordner", L"", game_dir, PATH_CAP);
     if (!contains_game(game_dir)) find_game(kit_dir, game_dir);
     enum { LEFT = 16, INNER_WIDTH = WINDOW_WIDTH - 2 * LEFT, GAP = 10, BUTTON_WIDTH = 110 };
-    add_control(L"STATIC", UI_GAME_DIR, 0, LEFT, 12, 400, 16, 0);
-    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, LEFT, 30, INNER_WIDTH - BUTTON_WIDTH - 8, 24,
-                                ID_GAME_DIR);
-    add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, LEFT + INNER_WIDTH - BUTTON_WIDTH, 30, BUTTON_WIDTH, 24, ID_BROWSE);
-    status_text = add_control(L"STATIC", L"", SS_NOPREFIX, LEFT, 64, INNER_WIDTH, 16, 0);
+    add_control(L"STATIC", UI_GAME_DIR, 0, LEFT, HEADER + 12, 400, 16, 0);
+    game_dir_edit = add_control(L"EDIT", game_dir, WS_TABSTOP | ES_AUTOHSCROLL, LEFT, HEADER + 30,
+                                INNER_WIDTH - BUTTON_WIDTH - 8, 24, ID_GAME_DIR);
+    theme_button(add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, LEFT + INNER_WIDTH - BUTTON_WIDTH, HEADER + 30, BUTTON_WIDTH,
+                             24, ID_BROWSE),
+                 false, THEME_BACK);
+    status_text = add_control(L"STATIC", L"", SS_NOPREFIX, LEFT, HEADER + 64, INNER_WIDTH, 16, 0);
 
     static const wchar_t* const group_names[GROUP_COUNT] = {UI_GROUP_PICTURE, UI_GROUP_KEYS, UI_GROUP_CONTENT};
-    enum { TOP = 90, ROW = 23, ROWS = 3, FIRST_ROW = TOP + 20, GROUP_HEIGHT = 20 + ROWS * ROW + 6 };
+    enum { TOP = HEADER + 90, ROW = 22, ROWS = 3, FIRST_ROW = TOP + 28, GROUP_HEIGHT = 28 + ROWS * ROW + 7 };
     enum { GROUP_WIDTH = (INNER_WIDTH - (GROUP_COUNT - 1) * GAP) / GROUP_COUNT, GROUP_STEP = GROUP_WIDTH + GAP };
     enum { BUTTONS = TOP + GROUP_HEIGHT + 12, LOG = BUTTONS + 36 + 12, LOWEST = LOG + 60 + 12, EDITOR_WIDTH = GROUP_WIDTH };
-    for (int i = 0; i < GROUP_COUNT; i++)
-        add_game_control(L"BUTTON", group_names[i], BS_GROUPBOX, LEFT + i * GROUP_STEP, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
+    for (int i = 0; i < GROUP_COUNT; i++) {
+        const int x = LEFT + i * GROUP_STEP;
+        cards[i] = (RECT){scaled(x), scaled(TOP), scaled(x + GROUP_WIDTH), scaled(TOP + GROUP_HEIGHT)};
+        card_titles[i] = add_game_control(L"STATIC", group_names[i], 0, x + 11, TOP + 8, GROUP_WIDTH - 22, 17, 0);
+        SendMessageW(card_titles[i], WM_SETFONT, (WPARAM)bold_font, TRUE);
+    }
     for (int i = 0; i < FEATURE_COUNT; i++) {
         const bool lower_edge = FEATURES[i].group == LOWER_EDGE;
-        const int x = lower_edge ? LEFT : LEFT + FEATURES[i].group * GROUP_STEP + 10;
+        const int x = lower_edge ? LEFT : LEFT + FEATURES[i].group * GROUP_STEP + 11;
         const int y = lower_edge ? LOWEST + 2 : FIRST_ROW + FEATURES[i].row * ROW;
         feature_box[i] = add_game_control(L"BUTTON", FEATURES[i].label, WS_TABSTOP | BS_AUTOCHECKBOX, x, y, GROUP_WIDTH - 14,
                                           20, ID_FEATURE + i);
+        theme_button(feature_box[i], false, lower_edge ? THEME_BACK : THEME_CARD);
         add_tip(feature_box[i], FEATURES[i].tip);
         read_setting(FEATURES[i].key, FEATURES[i].old_key, i == FEATURE_WINDOWED ? L"0" : L"1", text, PATH_CAP);
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
@@ -361,15 +414,18 @@ static void create_controls(void) {
 
     play_button =
         add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, LEFT, BUTTONS, INNER_WIDTH - EDITOR_WIDTH - GAP, 36, ID_PLAY);
-    SendMessageW(play_button, WM_SETFONT, (WPARAM)bold_font, TRUE);
+    SendMessageW(play_button, WM_SETFONT, (WPARAM)title_font, TRUE);
+    theme_button(play_button, true, THEME_BACK);
     add_tip(play_button, TIP_PLAY);
     editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, LEFT + INNER_WIDTH - EDITOR_WIDTH, BUTTONS,
                                      EDITOR_WIDTH, 36, ID_EDITOR);
+    theme_button(editor_button, false, THEME_BACK);
     add_tip(editor_button, TIP_EDITOR);
     log_edit = add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, LEFT, LOG,
                                 INNER_WIDTH, 60, 0);
     remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, LEFT + INNER_WIDTH - BUTTON_WIDTH, LOWEST,
                                      BUTTON_WIDTH, 24, ID_REMOVE);
+    theme_button(remove_button, false, THEME_BACK);
     add_tip(remove_button, TIP_REMOVE);
     update_state();
 }
@@ -382,19 +438,21 @@ static int run_window(HINSTANCE instance) {
     ReleaseDC(NULL, screen);
     font = CreateFontW(-scaled(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     bold_font =
-        CreateFontW(-scaled(14), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        CreateFontW(-scaled(12), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    title_font =
+        CreateFontW(-scaled(16), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
     WNDCLASSW class_info;
     memset(&class_info, 0, sizeof class_info);
     class_info.lpfnWndProc = window_proc;
     class_info.hInstance = instance;
     class_info.lpszClassName = MODKIT_CLASS;
-    class_info.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+    class_info.hbrBackground = theme_brush(THEME_BACK);
     class_info.hCursor = LoadCursor(NULL, IDC_ARROW);
-    class_info.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    class_info.hIcon = theme_icon(GetSystemMetrics(SM_CXICON));
     RegisterClassW(&class_info);
 
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     RECT area = {0, 0, scaled(WINDOW_WIDTH), scaled(SMALL_HEIGHT)};
     AdjustWindowRect(&area, style, FALSE);
     window = CreateWindowExW(WS_EX_CONTROLPARENT, class_info.lpszClassName, UI_TITLE, style, CW_USEDEFAULT, CW_USEDEFAULT,
