@@ -19,11 +19,12 @@ enum { /* in the order of the Tab key */
        FEATURE_LEVELS,
        FEATURE_TEXTS,
        FEATURE_SPEED_KEYS,
+       FEATURE_TRAINING,
        FEATURE_CRASH_LOG,
        FEATURE_COUNT
 };
 enum { ID_GAME_DIR = 9, ID_BROWSE, ID_PLAY, ID_REMOVE, ID_EDITOR, ID_FEATURE = 20 };
-enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 452 }; /* without and with a usable game */
+enum { WINDOW_WIDTH = 560, SMALL_HEIGHT = 106, FULL_HEIGHT = 478 }; /* without and with a usable game */
 
 /* Where an option stands: in one of two groups, from top to bottom. */
 enum { GROUP_PICTURE, GROUP_GAME };
@@ -37,7 +38,8 @@ static const struct {
     [FEATURE_LEVELS] = {L"levels", L"level", UI_LEVELS, TIP_LEVELS, GROUP_GAME, 0},
     [FEATURE_TEXTS] = {L"texts", L"texte", UI_TEXTS, TIP_TEXTS, GROUP_GAME, 1},
     [FEATURE_SPEED_KEYS] = {L"speed_keys", L"speed_keys", UI_SPEED_KEYS, TIP_SPEED_KEYS, GROUP_GAME, 2},
-    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 3},
+    [FEATURE_TRAINING] = {L"training", L"training", UI_TRAINING, TIP_TRAINING, GROUP_GAME, 3},
+    [FEATURE_CRASH_LOG] = {L"crash_log", L"crash_log", UI_CRASH_LOG, TIP_CRASH_LOG, GROUP_GAME, 4},
 };
 
 static wchar_t kit_dir[PATH_CAP], config_path[PATH_CAP], game_dir[PATH_CAP];
@@ -116,6 +118,7 @@ static void read_options(Options* options) {
     options->crash_log = feature_checked(FEATURE_CRASH_LOG);
     options->smooth = feature_checked(FEATURE_SMOOTH);
     options->speed_keys = feature_checked(FEATURE_SPEED_KEYS);
+    options->training = feature_checked(FEATURE_TRAINING);
     options->screen_width = GetSystemMetrics(SM_CXSCREEN);
     options->screen_height = GetSystemMetrics(SM_CYSCREEN);
 }
@@ -319,7 +322,7 @@ static void create_controls(void) {
     add_control(L"BUTTON", UI_BROWSE, WS_TABSTOP, 434, 36, 110, 26, ID_BROWSE);
     status_text = add_control(L"STATIC", L"", SS_NOPREFIX, 16, 74, 528, 20, 0);
 
-    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 136, FIRST_ROW = TOP + 24, ROW = 26 };
+    enum { LEFT = 16, RIGHT = 288, TOP = 104, GROUP_WIDTH = 256, GROUP_HEIGHT = 162, FIRST_ROW = TOP + 24, ROW = 26 };
     add_game_control(L"BUTTON", UI_GROUP_PICTURE, BS_GROUPBOX, LEFT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     add_game_control(L"BUTTON", UI_GROUP_GAME, BS_GROUPBOX, RIGHT, TOP, GROUP_WIDTH, GROUP_HEIGHT, 0);
     for (int i = 0; i < FEATURE_COUNT; i++) {
@@ -331,13 +334,13 @@ static void create_controls(void) {
         SendMessageW(feature_box[i], BM_SETCHECK, *text == '0' ? BST_UNCHECKED : BST_CHECKED, 0);
     }
 
-    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 254, 350, 40, ID_PLAY);
+    play_button = add_game_control(L"BUTTON", UI_PLAY, WS_TABSTOP, 16, 280, 350, 40, ID_PLAY);
     add_tip(play_button, TIP_PLAY);
-    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 254, 168, 40, ID_EDITOR);
+    editor_button = add_game_control(L"BUTTON", UI_EDITOR, WS_TABSTOP, 376, 280, 168, 40, ID_EDITOR);
     add_tip(editor_button, TIP_EDITOR);
     log_edit =
-        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 308, 528, 90, 0);
-    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 424, 410, 120, 26, ID_REMOVE);
+        add_game_control(L"EDIT", UI_WELCOME, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 16, 334, 528, 90, 0);
+    remove_button = add_game_control(L"BUTTON", UI_REMOVE, WS_TABSTOP, 424, 436, 120, 26, ID_REMOVE);
     add_tip(remove_button, TIP_REMOVE);
     update_state();
 }
@@ -378,12 +381,12 @@ static int run_window(HINSTANCE instance) {
 }
 
 /* ---- command line, used by the tests ----
-   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,crash_log,smooth,speed_keys] [--windowed]
+   --game=DIR [--resolution=WxH] [--without=texts,levels,widescreen,crash_log,smooth,speed_keys,training] [--windowed]
    --install | --remove | --status     The log is written to modkit-log.txt next to the program. */
 static int run_command_line(int count, wchar_t** arguments) {
     enum { NOTHING, INSTALL, REMOVE, STATUS } action = NOTHING;
     Options options = {
-        true, true, true, false, true, true, true, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        true, true, true, false, true, true, true, true, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
     const wchar_t* resolution = NULL;
     bool ok = false;
     for (int i = 1; i < count; i++) {
@@ -400,6 +403,7 @@ static int run_command_line(int count, wchar_t** arguments) {
             if (wcsstr(argument, L"crash_log")) options.crash_log = false;
             if (wcsstr(argument, L"smooth")) options.smooth = false;
             if (wcsstr(argument, L"speed_keys")) options.speed_keys = false;
+            if (wcsstr(argument, L"training")) options.training = false;
         } else if (wcscmp(argument, L"--windowed") == 0) {
             options.windowed = true;
         } else if (wcscmp(argument, L"--install") == 0) {

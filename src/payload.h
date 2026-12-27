@@ -14,6 +14,7 @@ typedef struct {
     bool crash_log;
     bool smooth;     /* more pictures per second */
     bool speed_keys; /* keys 1 to 4 change the speed of the game */
+    bool training;   /* keys to train the whole staff of a restaurant */
     int screen_width;
     int screen_height;
 } Options;

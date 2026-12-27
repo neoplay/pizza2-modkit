@@ -425,8 +425,13 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
         log_line(MSG_NO_GAME);
         return false;
     }
-    const Patches patches = {width,           options->crash_log,  options->levels,
-                             options->smooth, options->speed_keys, options->windowed};
+    const Patches patches = {width,
+                             options->crash_log,
+                             options->levels,
+                             options->smooth,
+                             options->speed_keys,
+                             options->training,
+                             options->windowed};
     if (!patch_executable(&exe, &patches)) {
         log_line(MSG_UNKNOWN_EXE);
         buffer_free(&exe);
@@ -435,6 +440,7 @@ bool payload_build(Payload* payload, const wchar_t* game_dir, const wchar_t* kit
     add_file(payload, MOD_EXE, exe);
     if (options->crash_log && !add_library(payload, 2, CRASH_LOG_LIBRARY)) return false; /* ids from app.rc */
     if (options->speed_keys && !add_library(payload, 3, SPEED_LIBRARY)) return false;
+    if (options->training && !add_library(payload, 4, TRAINING_LIBRARY)) return false;
 
     if (!pak_open(&main_pak, game_dir, L"main.pak")) return false;
     bool ok = width == ORIGINAL_WIDTH || add_wide_pictures(payload, game_dir, &main_pak, width);

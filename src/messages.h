@@ -68,6 +68,7 @@
 #define UI_LEVELS L"Eigene Levels"
 #define UI_TEXTS L"Korrigierte Texte"
 #define UI_SPEED_KEYS L"Spieltempo mit Tasten 1 bis 4"
+#define UI_TRAINING L"Ganze Filiale ausbilden"
 #define UI_CRASH_LOG L"Absturzprotokoll"
 #define TIP_WIDESCREEN                                                                                                       \
     L"Zeigt links und rechts mehr von der Stadt und den Filialen, passend zur Form deines Monitors. Das gilt auch im "       \
@@ -89,6 +90,10 @@
 #define TIP_SPEED_KEYS                                                                                               \
     L"Im Spiel: 1 = normal, 2 = doppelt, 3 = vierfach, 4 = achtfach. Uhr, Leute, Autos und Gegner werden gemeinsam " \
     L"schneller. Jede Partie beginnt mit normalem Tempo."
+#define TIP_TRAINING                                                                                                      \
+    L"Im Personalfenster einer Filiale: K = Kur, T = Tempo, F = Fachausbildung für alle, die es brauchen. Vorher fragt " \
+    L"das "                                                                                                               \
+    L"Spiel nach und nennt den Preis. Wie bei den Knöpfen brauchst du ein Hauptquartier Level 2."
 #define TIP_CRASH_LOG \
     L"Stürzt das Spiel ab, steht die Ursache in der Datei modkit-crash.txt im Spielordner. Das hilft bei der Fehlersuche."
 #define TIP_REMOVE                                                                                                     \
@@ -681,5 +686,24 @@
 #define ED_CANCEL L"Abbrechen"
 #define ED_NEW_BAD_NAME L"Bitte einen Namen ohne Anführungszeichen eingeben."
 #define ED_ASK_SAVE L"Änderungen an \"%ls\" speichern?"
+
+/* Shown by the game, which addresses the player formally and uses code page 1252. Number of people, sum in dollars. */
+#define TRAINING_CURE "Möchten Sie %d Mitarbeiter für zusammen %s $ heilen?"
+#define TRAINING_CURE_PARTIAL "Das Geld reicht nur für %d von %d Mitarbeitern. Möchten Sie diese für zusammen %s $ heilen?"
+#define TRAINING_CURE_NOBODY "Zur Zeit kann hier niemand zur Kur. Alle sind bei 100 % oder werden gerade ausgebildet."
+#define TRAINING_SPEED "Möchten Sie %d Mitarbeiter für zusammen %s $ in Geschwindigkeit ausbilden?"
+#define TRAINING_SPEED_PARTIAL \
+    "Das Geld reicht nur für %d von %d Mitarbeitern. Möchten Sie diese für zusammen %s $ in Geschwindigkeit ausbilden?"
+#define TRAINING_SPEED_NOBODY \
+    "Zur Zeit kann hier niemand in Geschwindigkeit ausgebildet werden. Alle sind bei 100 % oder schon in Ausbildung."
+#define TRAINING_SKILL "Möchten Sie %d Mitarbeiter für zusammen %s $ in ihrem Beruf ausbilden?"
+#define TRAINING_SKILL_PARTIAL \
+    "Das Geld reicht nur für %d von %d Mitarbeitern. Möchten Sie diese für zusammen %s $ in ihrem Beruf ausbilden?"
+#define TRAINING_SKILL_NOBODY                                                                                       \
+    "Zur Zeit kann hier niemand in seinem Beruf ausgebildet werden. Alle sind bei 100 %, schon in Ausbildung oder " \
+    "Laufburschen."
+#define TRAINING_HEADQUARTERS "Sie brauchen ein Hauptquartier Level 2, um Personal auszubilden!"
+#define TRAINING_NO_STAFF "Diese Filiale hat noch kein Personal."
+#define TRAINING_NO_MONEY "Sie haben nicht mehr so viel Geld!"
 
 #endif

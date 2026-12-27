@@ -121,6 +121,34 @@ then to the shortcuts, and at its end (`0x474477`) to the window. `modkit_speed.
 Tested at 1, 2, 4 and 8 times the speed with the clock of the game. [pc2fix](https://github.com/mallgrab/pc2fix), for the
 American version of the game, had the idea and showed where to look.
 
+## Training the staff
+
+A person has 0x828 bytes. The staff of a branch is the list at offset 0x1500 of the branch, the branches are the list at 0x148 of
+the company. `sub_401570(list, key, 0)` finds an entry, by position or by id (from 100000 on). For the staff it returns a pointer
+to the pointer.
+
+| Offset | Meaning | Offset | Meaning |
+|---|---|---|---|
+| 0x04 | qualification | 0x14 | qualification still to come |
+| 0x08 | speed | 0x18 | speed still to come |
+| 0x0c | motivation | 0x1c | motivation still to come |
+| 0x10 | health | 0x20 | health still to come |
+| 0x38 | age, lowers the values shown | 0x824 | job: cook, manager, service, errand boy |
+
+- `sub_411410(training)` starts a training: 0 qualification, 1 raise of the salary, 2 cure, 3 speed. It sets 20 points to come,
+  which `sub_4111e0` hands out one by one while the person works. Nothing stops at 100.
+- `sub_4113a0(training)` is the price: the square of the value divided by 10, 500 for a cure.
+- The player's effects (game + 0x224, then + 0xa8) change it. They count down: 0xdc free trainings, 0xe0 free cures, 0x1c0 and
+  0x1c4 the same for 50 % more.
+- `sub_4c81d0` shows a person. It hides the buttons while a training runs (not during a cure), the one for the
+  qualification of errand boys, and all of them below headquarters level 2 (city + 0xc20 + 4 * number of the company).
+- `sub_4059c0(category, amount, deduct, -1)` pays from the money of the company (double at 0x108), if there is enough.
+
+The page of a restaurant for its staff has the handler `0x497bd0(page, id, event, value)`, stored at offset 0x48 of the page
+(game + 0x264). `sub_422e00(id, title, text, ...)` asks a question, and "O.K." sends the id to the page as event 0x23.
+`src/training/training.c` puts its own handler in front of it. [PizzaConn2-MOD](https://github.com/Spielhecksler/pc2-train-mod),
+for the American version, had the idea and documents the same structures.
+
 ## Dragging the view
 
 `0x42557b` applies right-button drags: the deltas at `0x580ef8`/`0x580efc` are added to the view position, or

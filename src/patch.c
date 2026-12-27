@@ -481,6 +481,7 @@ bool patch_executable(Buffer* exe, const Patches* patches) {
     if (exe->size < MIN_EXE_SIZE || !enable_loose_files(&p)) return false;
     if (patches->crash_log && !load_library_at_start(&p, CRASH_LOG_LIBRARY)) return false;
     if (patches->speed_keys && !load_library_at_start(&p, SPEED_LIBRARY)) return false;
+    if (patches->training && !load_library_at_start(&p, TRAINING_LIBRARY)) return false;
     if (patches->width > ORIGINAL_WIDTH && !widen_executable(&p, (uint32_t)(patches->width - ORIGINAL_WIDTH))) return false;
     if (patches->level_sounds) use_sounds_of_base_city(&p);
     if (patches->smooth) draw_more_often(&p);

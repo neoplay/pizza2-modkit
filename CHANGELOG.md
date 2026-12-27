@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Game:** train the whole staff of a restaurant at once. On its staff page, K sends everybody to a cure, T trains the speed
+  and F the profession, after a question with the price. Like the buttons, it needs headquarters of level 2.
 - **Map editor:** the key P picks up the object under the mouse to place more of it
 
 ## v0.1.0

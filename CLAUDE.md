@@ -52,7 +52,8 @@ Seen working on a user's 21:9 monitor: installation, campaign start, the scaled 
 restaurants of all three sizes, saving, loading (also saves of the original in the mod and the other way round),
 and sound, recorded through a PulseAudio null sink. Still open: longer play sessions.
 
-`src/speed/speed.c` is a second library for the game (keys 1 to 4), like `src/crashlog`. It checks all places it changes at run time.
+`src/speed/speed.c` (keys 1 to 4) and `src/training/training.c` (keys K, T, F on the staff page) are libraries for the game, like
+`src/crashlog`. They check all places they change at run time and change different ones, so each works without the other.
 
 `src/status.c` decides what the window of the mod-kit offers: nothing but the folder without a usable game. The game is the German version 1.004 from GOG.
 

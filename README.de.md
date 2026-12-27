@@ -21,6 +21,7 @@ Mapeditor. Ein Klick installiert alles, ein weiterer entfernt es wieder.
 |---|---|
 | 🖥️ **Für heutige Monitore** | Mehr von der Stadt sehen in 16:9 und 21:9, im Vollbild oder im Fenster |
 | 🎞️ **Flüssiger und schneller** | Eine flüssige Stadtansicht und Tasten, die das Spiel beschleunigen |
+| 👩‍🍳 **Weniger Klicks** | Das Personal einer ganzen Filiale auf einmal ausbilden |
 | 🏙️ **Eigene Levels** | Deine eigenen Städte neben den originalen spielen |
 | 🗺️ **Mapeditor** | Gebäude setzen, Straßen und Gehwege zeichnen, den Boden malen und die Karte prüfen lassen |
 | 🛟 **Gefahrlos ausprobieren** | Keine Originaldatei geht verloren, und der Mod lässt sich jederzeit entfernen |
@@ -126,6 +127,8 @@ und seine Dateiformate herausgefunden haben, steht ebenfalls auf Englisch in
   Windows-Versionen. Es liegt unter seiner eigenen [MIT-Lizenz](third_party/cnc-ddraw/LICENSE.txt) bei.
 - [pc2fix](https://github.com/mallgrab/pc2fix) von mallgrab, ein Fix für die amerikanische Version, war das Vorbild für
   das flüssigere Bild und die Tasten für das Spieltempo.
+- [PizzaConn2-MOD](https://github.com/Spielhecksler/pc2-train-mod) von Spielhecksler, ein Mod für die amerikanische Version,
+  hatte die Idee, das ganze Personal auf einmal auszubilden.
 
 ## Lizenz
 

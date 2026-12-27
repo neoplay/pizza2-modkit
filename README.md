@@ -21,6 +21,7 @@ more smoothly and adds a map editor. One click installs everything, another one 
 |---|---|
 | 🖥️ **Made for today's monitors** | See more of the city on 16:9 and 21:9, on the whole screen or in a window |
 | 🎞️ **Smoother and faster** | A fluid view of the city, and keys that speed up the game |
+| 👩‍🍳 **Fewer clicks** | Train the whole staff of a restaurant at once |
 | 🏙️ **Your own levels** | Play your own cities next to the original ones |
 | 🗺️ **Map editor** | Place buildings, draw streets and walkways, paint the ground, and have the map checked |
 | 🛟 **Safe to try** | No original file gets lost, and the mod can be removed at any time |
@@ -143,6 +144,8 @@ make test GAME_DIR="/path/to/Pizza Connection 2"
   Windows. It is included under its own [MIT license](third_party/cnc-ddraw/LICENSE.txt).
 - [pc2fix](https://github.com/mallgrab/pc2fix) by mallgrab, a fix for the American version, inspired the smoother picture
   and the keys for the speed of the game.
+- [PizzaConn2-MOD](https://github.com/Spielhecksler/pc2-train-mod) by Spielhecksler, a mod for the American version, had the
+  idea to train the whole staff at once.
 
 ## License
 
