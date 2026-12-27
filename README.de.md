@@ -59,10 +59,6 @@ mit der Maus auf einer Option, um zu lesen, was sie tut.
 
 ## Deine eigene Stadt bauen
 
-<p align="center">
-  <img src="docs/images/mapeditor.jpg" width="800" alt="Der Mapeditor mit einem Ausschnitt von Berlin, dem ausgewählten Brandenburger Tor und der Liste der Gebäude rechts">
-</p>
-
 Klicke im Mod-Kit auf **Mapeditor**, nimm eine der Originalstädte als Vorlage und verändere sie, oder fang ganz von vorn
 an. Der Editor erinnert dich an alles, was ein funktionierendes Level braucht, von den Straßen bis zu den Lieferanten, und
 sichert deine Arbeit. Der nächste Klick auf **Spielen** bringt das Level ins Spiel.
