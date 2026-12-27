@@ -42,5 +42,7 @@ jobs:
       - name: Publish
         run: |
           [[ $VERSION == v0.* ]] && early=--prerelease || early=
-          gh release create "$VERSION" build/Pizza2-Modkit.zip --target "$GITHUB_SHA" \
+          zip="build/Pizza2-Modkit-$VERSION.zip" # the folder in it has no version, so that updating keeps the same one
+          mv build/Pizza2-Modkit.zip "$zip"
+          gh release create "$VERSION" "$zip" --target "$GITHUB_SHA" \
             --title "Pizza2-Modkit ${VERSION#v}" --notes-file "$RUNNER_TEMP/notes.md" $early

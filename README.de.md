@@ -48,7 +48,7 @@ das sagt nichts aus. Das Mod-Kit prüft das Programm, bevor es etwas ändert, un
 
 ## Los geht's
 
-1. Lade `Pizza2-Modkit.zip` von der [Release-Seite](https://github.com/neoplay/pizza2-modkit/releases) herunter und
+1. Lade die Datei `Pizza2-Modkit-….zip` von der [Release-Seite](https://github.com/neoplay/pizza2-modkit/releases) herunter und
    entpacke es in einen eigenen Ordner.
 2. Starte `Pizza2-Modkit.exe`. Findet es das Spiel nicht von selbst, wähle den Spielordner aus.
    Möglicherweise [warnt dich Windows](#fragen) vorher.
