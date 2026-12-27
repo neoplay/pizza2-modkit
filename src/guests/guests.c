@@ -3,7 +3,9 @@
    recipe.c.
 
    The points are those of the game. What costs them is worked out here from the values the game has stored for the
-   restaurant. How it rates is explained in docs/reverse-engineering.md, "What guests think of a restaurant". */
+   restaurant. How it rates is explained in docs/reverse-engineering.md, "What guests think of a restaurant".
+
+   The dials of the designer follow each ingredient, not only when the player saves the recipe. */
 #include <windows.h>
 
 #include <stdbool.h>
@@ -20,6 +22,8 @@
 
 /* Addresses in pizza2.exe, see docs/reverse-engineering.md. */
 #define GAME (*(uint8_t**)0x580f08)
+#define DESIGNED_RECIPE 0x587b3cu
+#define DIAL_TEXT 0x5827d0u
 #define HANDLER_ARGUMENT 0x43f0c0u /* push 43e150h, the handler of the main window */
 
 enum {
@@ -42,7 +46,7 @@ enum { CITY_STYLES = 0x200, NO_MUSIC = -1, STYLES = 4 };
 enum { PERSON_SKILL = 4, PERSON_MOTIVATION = 0xc, PERSON_AGE = 0x38, COMPANY_GUARD_LEVEL = 0x64 };
 enum { PUNK = 0x16, GUARD = 0x17, VERMIN = 0x1a, VERMIN_KINDS = 3, SHIFTS = 8 };
 /* Of a recipe: all that rating it writes, and in there how much lies on each of the 24 fields of the pizza. */
-enum { RATING = 0x64, RATING_SIZE = 0x2e4 - RATING, RECIPE_FIELDS = 0x1e0, RECIPE_FIELDS_SIZE = 24 * 4 };
+enum { RATING = 0x64, RATING_SIZE = 0x2e4 - RATING, RECIPE_FIELDS = 0x1e0, RECIPE_FIELDS_SIZE = 24 * 4, DIALS = 0x4df };
 enum { EVENT_KEY = 0xe, GROUPS = 8, MESSAGE_IGNORED = -99921 };
 
 typedef void(__cdecl* Handler)(uint8_t* window, int id, int event, int value);
@@ -55,6 +59,8 @@ typedef int THISCALL (*Count)(const void* object);
 typedef int THISCALL (*Condition)(const uint8_t* branch);
 typedef int THISCALL (*CountPersons)(const uint8_t* place, int kind);
 typedef int THISCALL (*OwnNumber)(const uint8_t* game);
+typedef int THISCALL (*Enable)(uint8_t* page, int gadget);
+typedef void(__cdecl* TurnDial)(uint8_t* page, int first_gadget, int number, int points, const char* text);
 typedef void THISCALL (*Weigh)(uint8_t* recipe);
 typedef void THISCALL (*RateRecipe)(uint8_t* recipe, int company);
 typedef uint8_t* THISCALL (*CompanyOf)(const uint8_t* game, int number);
@@ -70,6 +76,8 @@ static const Count count_guards = (Count)0x40dbf0, count_recipes = (Count)0x41ae
 static const Condition condition_of = (Condition)0x407930, quality_of = (Condition)0x40a420;
 static const CountPersons count_persons = (CountPersons)0x40fb50;
 static const OwnNumber own_number = (OwnNumber)0x4229e0;
+static const Enable enable = (Enable)0x4812f0;
+static const TurnDial turn_dial = (TurnDial)0x4ce8a0;
 static const Weigh weigh = (Weigh)0x4541c0;
 static const RateRecipe rate_recipe = (RateRecipe)0x456920;
 static const CompanyOf company_of = (CompanyOf)0x428db0;
@@ -257,17 +265,27 @@ static void show_opinions(uint8_t* branch) {
     notify(GAME, MESSAGE_IGNORED, GUESTS_TITLE, text, 0);
 }
 
-static void show_advice(uint8_t* recipe) {
-    const uint8_t* city = lookup(GAME + GAME_CITIES, read_int(GAME, GAME_CITY), NULL);
-    if (!city) return;
-    /* While the player puts ingredients on it, the game does not rate it. These are the calls it does it with later.
-       A recipe that has not changed keeps its rating, also when an opponent has the same by now. */
-    uint8_t rating[RATING_SIZE];
-    memcpy(rating, recipe + RATING, sizeof rating);
+/* Rates a recipe as the game will do when the player saves it, and keeps the rating it has in `rating`. Until then it only
+   counts how much there is of each ingredient. A recipe that has not changed keeps its rating, also when an opponent has
+   the same by now. */
+static void rate_unsaved(uint8_t* recipe, uint8_t rating[RATING_SIZE]) {
+    memcpy(rating, recipe + RATING, RATING_SIZE);
     weigh(recipe);
     rate_recipe(recipe, own_number(GAME));
     if (memcmp(recipe + RECIPE_FIELDS, rating + RECIPE_FIELDS - RATING, RECIPE_FIELDS_SIZE) == 0)
-        memcpy(recipe + RATING, rating, sizeof rating);
+        memcpy(recipe + RATING, rating, RATING_SIZE);
+}
+
+/* Only looking must not change the game. */
+static void restore_rating(uint8_t* recipe, const uint8_t rating[RATING_SIZE]) {
+    memcpy(recipe + RATING, rating, RATING_SIZE);
+}
+
+static void show_advice(uint8_t* recipe) {
+    const uint8_t* city = lookup(GAME + GAME_CITIES, read_int(GAME, GAME_CITY), NULL);
+    if (!city) return;
+    uint8_t rating[RATING_SIZE];
+    rate_unsaved(recipe, rating);
     char text[1000];
     int length = 0;
     for (int g = 0; g < GROUPS; g++) {
@@ -276,7 +294,7 @@ static void show_advice(uint8_t* recipe) {
         length += snprintf(text + length, sizeof text - (size_t)length, "%s%s: %d\n%s", g ? "\n" : "", GROUP_NAMES[g],
                            recipe_points(recipe, g), advice);
     }
-    memcpy(recipe + RATING, rating, sizeof rating); /* only asking must not change the game */
+    restore_rating(recipe, rating);
     notify(GAME, MESSAGE_IGNORED, RECIPE_TITLE, text, 0);
 }
 
@@ -308,16 +326,54 @@ static void __cdecl handle_window(uint8_t* window, int id, int event, int value)
         main_handler(window, id, event, value);
 }
 
-static void install(void) {
-    static const char expected[] = "\x68\x50\xe1\x43\x00"; /* push 43e150h */
-    const uint32_t handler = (uint32_t)handle_window;
+/* The points for the dials of the page where the player puts on ingredients, instead of the stored ones. */
+static int THISCALL points_for_dial(uint8_t* recipe, int group) {
+    static int points[GROUPS];
+    if (group == 0) { /* the game asks for one after the other */
+        uint8_t rating[RATING_SIZE];
+        rate_unsaved(recipe, rating);
+        for (int g = 0; g < GROUPS; g++) points[g] = recipe_points(recipe, g);
+        restore_rating(recipe, rating);
+    }
+    return points[group];
+}
+
+/* Called instead of sub_4812f0 when the player has put on an ingredient, taken it back or put it on again. */
+static int THISCALL recipe_changed(uint8_t* page, int save_button) {
+    uint8_t* recipe = *(uint8_t**)DESIGNED_RECIPE;
+    if (recipe)
+        for (int g = 0; g < GROUPS; g++)
+            turn_dial(page, DIALS, g, points_for_dial(recipe, g), *(const char* const*)DIAL_TEXT);
+    return enable(page, save_button);
+}
+
+static bool write_code(uint32_t address, const char* expected, uint32_t value) {
+    enum { SIZE = 5 }; /* one byte for the instruction, then a number */
     DWORD protection;
-    if (IsBadReadPtr((const void*)0x401000, 0x15b000) || memcmp((const void*)HANDLER_ARGUMENT, expected, 5) != 0 ||
-        !VirtualProtect((void*)HANDLER_ARGUMENT, 5, PAGE_EXECUTE_READWRITE, &protection))
-        return;
-    memcpy((void*)(HANDLER_ARGUMENT + 1), &handler, sizeof handler);
-    VirtualProtect((void*)HANDLER_ARGUMENT, 5, protection, &protection);
-    FlushInstructionCache(GetCurrentProcess(), (void*)HANDLER_ARGUMENT, 5);
+    if (memcmp((const void*)address, expected, SIZE) != 0 ||
+        !VirtualProtect((void*)address, SIZE, PAGE_EXECUTE_READWRITE, &protection))
+        return false;
+    memcpy((void*)(address + 1), &value, sizeof value);
+    VirtualProtect((void*)address, SIZE, protection, &protection);
+    FlushInstructionCache(GetCurrentProcess(), (void*)address, SIZE);
+    return true;
+}
+
+static void install(void) {
+    static const struct {
+        uint32_t address;
+        const char* expected;
+        const void* target;
+    } calls[] = {
+        {0x4b763f, "\xe8\xac\x9c\xfc\xff", recipe_changed}, /* taken back */
+        {0x4b7689, "\xe8\x62\x9c\xfc\xff", recipe_changed}, /* put on again */
+        {0x4b76fb, "\xe8\xf0\x9b\xfc\xff", recipe_changed}, /* put on */
+        {0x4b6a45, "\xe8\x86\xdd\xf9\xff", points_for_dial},
+    };
+    if (IsBadReadPtr((const void*)0x401000, 0x15b000)) return;
+    write_code(HANDLER_ARGUMENT, "\x68\x50\xe1\x43\x00", (uint32_t)handle_window); /* push 43e150h */
+    for (size_t i = 0; i < sizeof calls / sizeof *calls; i++)
+        write_code(calls[i].address, calls[i].expected, (uint32_t)calls[i].target - (calls[i].address + 5));
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {

@@ -19,6 +19,7 @@ enum {
     PIECE_COUNT = 0x5c,
     PIECE_INGREDIENT = 4,
     PIECE_SIZE = 6,
+    PIECE_TAKEN_BACK = 0x11,
     AMOUNTS = 0x64,
     SHARES = 0x1c0,
     GRAMS = 0x1d8
@@ -66,6 +67,14 @@ static int taste_for(const uint8_t* city, int kind, int group) {
     return read_int(city, CITY_LIKES_KINDS + 4 * (GROUPS * kind + group));
 }
 
+/* Ingredients taken back stay at the end of the list, so that the player can put them on again. */
+static int count_pieces(const uint8_t* recipe) {
+    const uint8_t* pieces = read_pointer(recipe, PIECES);
+    int count = read_int(recipe, PIECE_COUNT);
+    while (count > 0 && read_pointer(pieces, 4 * (count - 1))[PIECE_TAKEN_BACK]) count--;
+    return count;
+}
+
 static Values read_values(const uint8_t* recipe) {
     Values v = {.spread = read_int(recipe, SPREAD),
                 .symmetry = read_int(recipe, SYMMETRY),
@@ -74,7 +83,7 @@ static Values read_values(const uint8_t* recipe) {
                 .unusual = read_int(recipe, UNUSUAL),
                 .fine = read_int(recipe, FINE),
                 .grams = read_int(recipe, GRAMS),
-                .count = read_int(recipe, PIECE_COUNT),
+                .count = count_pieces(recipe),
                 .unlike_others = read_int(recipe, UNLIKE_OTHERS) != 0};
     for (int i = 0; i < KINDS; i++) v.shares[i] = read_int(recipe, SHARES + 4 * i);
     for (int i = 0; i < INGREDIENTS; i++) v.used[i] = read_int(recipe, AMOUNTS + 4 * i) > 0;

@@ -219,6 +219,10 @@ each ingredient that is one of the six favourites of the group (city + 0xfe4, sh
 - The sum of these three (0x2c4, `sub_4579c0`) is what the dials of the pizza designer show. An effect of the player adds 10 % for
   each good one (player + 0xa8, + 0xe8) and takes 5 % for each bad one (+ 0x1cc). The game rates a recipe when it is saved
   (`sub_4541c0` counts the ingredients, `sub_456920` rates), not while the player puts ingredients on it.
+  `src/guests/guests.c` lets the dials follow at once, without changing the rating.
+- **A mistake of the game**: an ingredient taken back is only marked (+ 0x11 of the piece) and stays at the end of the list. Its weight
+  does not count, but it still counts for spread, symmetry, size and the number of pieces. `ignore_ingredients_taken_back` in
+  `src/patch.c` corrects this.
 - Price (0x2e4, `sub_457a60`): 50 % of what it is above the right price is taken off. Below it there is a bonus.
   Here the right price is higher in larger restaurants (branch + 0x38), by 2 or 4 times the income.
 - National taste (`sub_4181e0`): 40 for kinds of ingredients the city likes, -40 for others, averaged over all but tomatoes.

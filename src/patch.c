@@ -484,7 +484,34 @@ static void change_byte(Patcher* p, uint32_t address, const char* expected, int 
         at(p, address)[position] = value;
 }
 
-/* Two mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
+/* An ingredient taken back is only marked in the recipe (+11h of the piece), always at the end of the list. Its weight does
+   not count any more, but its place, its size and its turn do. Lets sub_456920(company), which rates a recipe, end the list
+   before it. */
+static void ignore_ingredients_taken_back(Patcher* p) {
+    static const char original[] =
+        "\x56\x8b\xf1\x57\xb9\x18\x00\x00\x00"; /* push esi; mov esi, ecx; push edi; mov ecx, 24 */
+    enum { RATE = 0x456920, LENGTH = 9 };
+    Code c = {{0}, 0};
+    emit(&c, "\x53\xff\x71\x5c\x51", 5);     /* push ebx; push dword [ecx+5ch] (number of pieces); push ecx */
+    emit(&c, "\x8b\x51\x5c\x8b\x41\x4c", 6); /* mov edx, [ecx+5ch]; mov eax, [ecx+4ch] (pieces) */
+    const int next = c.size;
+    emit(&c, "\x85\xd2", 2); /* test edx, edx */
+    const int none = emit_short_jump(&c, JE);
+    emit(&c, "\x8b\x5c\x90\xfc\x80\x7b\x11\x00", 8); /* mov ebx, [eax+edx*4-4]; cmp byte [ebx+11h], 0 */
+    const int visible = emit_short_jump(&c, JE);
+    emit(&c, "\x4a\xeb", 2), emit_byte(&c, next - c.size - 1); /* dec edx; jmp next */
+    land(&c, none);
+    land(&c, visible);
+    emit(&c, "\x89\x51\x5c\xff\x74\x24\x10", 7); /* mov [ecx+5ch], edx; push dword [esp+10h] (company) */
+    enum { REST = 8 };
+    emit_branch(&c, p->cave, 0xe8, p->cave + (uint32_t)c.size + 5 + REST);
+    emit(&c, "\x59\x8f\x41\x5c\x5b\xc2\x04\x00", REST); /* pop ecx; pop dword [ecx+5ch]; pop ebx; ret 4 */
+    emit(&c, original, LENGTH);
+    emit_branch(&c, p->cave, 0xe9, RATE + LENGTH);
+    replace_code(p, RATE, original, LENGTH, &c);
+}
+
+/* Mistakes of the game, see "What guests think of a restaurant" in docs/reverse-engineering.md. */
 static void correct_ratings(Patcher* p) {
     enum { ADD = 0x03 /* instead of sub */, NATIONAL_TASTE = 0xc8 };
     /* Staff, furniture, menu and advertising times (100 - 3 * Fachkraft) / 100: the better, the worse. */
@@ -495,6 +522,7 @@ static void correct_ratings(Patcher* p) {
     /* The six values of GESCHMACK begin with that of the first kind of ingredients, which has the number 1.
        mov eax, [ecx+eax*4+0c8h] */
     change_byte(p, 0x41820e, "\x8b\x84\x81\xc8\x00\x00\x00", 7, 3, NATIONAL_TASTE - 4);
+    ignore_ingredients_taken_back(p);
 }
 
 bool patch_executable(Buffer* exe, const Patches* patches) {
